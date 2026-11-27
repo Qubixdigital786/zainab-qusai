@@ -40,59 +40,31 @@ Scrolling up retraces the story. Guests who prefer reduced motion see the cover,
   2. Gents and ladies counts in the invitation.
   3. The name and counts in the RSVP form.
 
-### 📋 RSVP System Without a Traditional Database
-Since you do not need a paid database server, you have two frictionless storage options built-in:
+### Host invitations, Excel and WhatsApp
 
-1. **Google Sheets (100% Free, Recommended):**
-   - Automatically writes each guest RSVP (Timestamp, Name, Attending Yes/No, Gents, Ladies, Total, Wishes) into a Google Sheet in real time.
-   - The host family can view RSVPs on their phones using the free Google Sheets app.
-   - Script included in `google-apps-script.js` (setup takes 2 minutes).
-2. **Direct WhatsApp RSVP:**
-   - One-click button generates a pre-formatted message:
-     ```text
-     Wedding RSVP · Qusai & Zainab
-     Guest: Murtaza Bhai & Family
-     Attending: Yes (قبول چھے)
-     Members: 3 Gents (مرد), 2 Ladies (زنان)
-     Dua / Note: Mubarak!
-     ```
-   - Opens WhatsApp directly to send to the host.
+Run the included Python service for live invitations. The standalone HTML is a design preview. Existing name/count query links still personalize the page, while saved invitations use private links for RSVP updates.
 
-### 🛠️ Built-in Host Invite Link Generator
-- Open `admin.html` to create a personalized invitation link.
-- Type any guest name, adjust Gents and Ladies count.
-- Click **"Copy"** or **"Share via WhatsApp"** to send a pre-composed polite wedding invitation directly.
+1. Use Python 3.10 or later on an always-on server. Install the dependencies with `python -m pip install -r requirements.txt`.
+2. Set these environment variables in the service settings.
 
-### 📱 Responsive & Mobile-Optimized
-- Scales fluidly on all screens (iPhone, Android, Tablets, Laptops, 4K Displays).
-- Uses `clamp()` typography and touch-optimized gestures.
+| Setting | Value |
+| --- | --- |
+| WEDDING_PUBLIC_URL | Public HTTPS origin for the invitation, e.g. https://wedding.example.com |
+| WEDDING_ADMIN_KEY | A separate private host password of at least 20 characters |
+| OPENWA_BASE_URL | Your OpenWA HTTPS origin, without /api. When both services share a host and gateway port 2886 is bound locally, use http://127.0.0.1:2886 |
+| OPENWA_API_KEY | An operator key for the connected WhatsApp session, supplied through server secrets |
+| OPENWA_SESSION | Defaults to the instance ID supplied for this wedding |
+| WEDDING_DATA | Writable persistent private directory for the database and Excel workbook |
+| PORT | Local server port, default 8090 |
+| WEDDING_BIND | Listen address, default 127.0.0.1 |
 
----
+3. Run `python wedding_server.py` as one continuously running service with automatic restarts and a persistent data volume. Route the public HTTPS origin to that service for both the website and /api paths. The service serves only the invitation pages and public assets. Keep server configuration and the data directory outside public static hosting.
+4. Open /admin.html and enter the host key. Enter a family name, WhatsApp number and invited gents/ladies counts. **Save & send invitation** records the guest and queues a personalized message. Copy the saved link if you need to share it again. Submitting identical details for the same phone returns that invitation.
+5. Guests use their personal link to confirm, decline, or change their reply. The system updates the same workbook row and queues a thank-you for each changed reply. The Invitations tab separates invited counts from confirmed counts. **Download Excel guest list** gets the current .xlsx file. The server refreshes its master workbook automatically. Downloaded copies are snapshots.
+6. On 13 January 2027 the service starts sending reminders at 9:00 AM India time to confirmed guests and families who have yet to reply. If restarted that morning it catches up before noon. Declined invitations are skipped.
 
-## 3. How to Deploy (Free on Vercel)
+The WhatsApp tab shows queued, accepted by the gateway, skipped, or needs review. A gateway acceptance is distinct from delivery to a phone. Use OpenWA v0.25 or newer for retry deduplication. If a message needs review, check the linked WhatsApp account before resending manually. Back up the private data directory to preserve invitation links, current RSVP records, and pending sends. The workbook shows the latest RSVP for each family.
 
-### Option A: Using Vercel CLI
-```bash
-# In this directory:
-npm i -g vercel
-vercel
-```
+### Google Sheets live copy
 
-### Option B: Using GitHub & Vercel Dashboard
-1. Push this folder to a GitHub repository.
-2. Go to [vercel.com](https://vercel.com) and click **"Add New Project"**.
-3. Select your repository and click **"Deploy"**.
-4. Your website is live worldwide with free SSL!
-
----
-
-## 4. Google Sheets RSVP Setup Guide (2 Minutes)
-
-1. Open [sheets.new](https://sheets.new) and create a sheet.
-2. In Row 1, add columns: `Timestamp`, `Guest Name`, `Attending`, `Gents`, `Ladies`, `Total`, `Wishes`.
-3. Click **Extensions** → **Apps Script**.
-4. Paste the code from `google-apps-script.js`.
-5. Click **Deploy** → **New deployment** → Type: **Web app**.
-   - Execute as: **Me**
-   - Who has access: **Anyone**
-6. Copy the generated Web app URL and paste it into `js/app.js` at `const GOOGLE_SCRIPT_WEBHOOK_URL = 'YOUR_URL_HERE';`.
+Open the [wedding spreadsheet](https://docs.google.com/spreadsheets/d/1YYw743wlpqMC51LZeq349Gia0wmdMmLfJLasjW9QPI8/edit) as its editor. From Extensions → Apps Script, add the code in `google-apps-script.js` and run `setupWeddingSheet`. It prepares the Invitations tab in that exact spreadsheet. Authorize the script when Google prompts. Set the script property `WEDDING_SHEET_SECRET` to a randomly generated secret of at least 20 characters. Deploy the script as a web app, executing as the owner, with access for anyone. Each write request must carry the server’s valid signature. Set `WEDDING_SHEET_WEBHOOK` on the wedding backend to the deployment’s /exec URL and `WEDDING_SHEET_SECRET` to the same secret. Restart the backend. It synchronizes new and existing families, retries interrupted updates, and preserves one row per invitation. The host WhatsApp key belongs only on the wedding backend.

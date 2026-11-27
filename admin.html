@@ -149,90 +149,32 @@
 <body class="admin-stationery">
   <div class="stationery-edges" aria-hidden="true"></div>
   <div class="admin-card">
-    <h1>Guest Link Generator</h1>
-    <p class="subtitle">Generate custom personalized invitation links &amp; WhatsApp messages for each guest.</p>
-
-    <div class="form-group">
-      <label for="guest-name">Guest / Family Name</label>
-      <input type="text" id="guest-name" placeholder="e.g. Murtaza Bhai &amp; Family" autofocus>
-    </div>
-
-    <div class="row">
-      <div class="form-group col">
-        <label for="gents-count">Gents Count (مرد)</label>
-        <input type="number" id="gents-count" value="2" min="1" max="25">
+    <h1>Guest Invitations</h1>
+    <p class="subtitle">Save a family’s invitation and send their personal RSVP link by WhatsApp.</p>
+    <div class="form-group"><label for="host-key">Host access key</label>
+      <input class="form-input" id="host-key" type="password" autocomplete="current-password"></div>
+    <form id="invite-form">
+      <div class="form-group"><label for="guest-name">Guest / family name</label>
+        <input type="text" id="guest-name" maxlength="100" required></div>
+      <div class="form-group"><label for="guest-phone">WhatsApp number</label>
+        <input class="form-input" id="guest-phone" type="tel" placeholder="+91…" maxlength="32" required></div>
+      <div class="row">
+        <div class="form-group col"><label for="gents-count">Gents invited</label>
+          <input id="gents-count" type="number" value="2" min="0" max="25" required></div>
+        <div class="form-group col"><label for="ladies-count">Ladies invited</label>
+          <input id="ladies-count" type="number" value="2" min="0" max="25" required></div>
       </div>
-      <div class="form-group col">
-        <label for="ladies-count">Ladies Count (زنان)</label>
-        <input type="number" id="ladies-count" value="2" min="1" max="25">
-      </div>
-    </div>
-
-    <div class="result-box">
-      <label>Personalized Link</label>
-      <div class="url-input-wrap">
-        <input type="text" id="final-url" readonly>
-        <button type="button" class="btn-gold" id="copy-btn">Copy</button>
-      </div>
-
-      <button type="button" class="btn-wa" id="wa-share-btn">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-5.46-4.45-9.92-9.91-9.92zm0 18.15c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.18 8.18 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24 4.54 0 8.24 3.7 8.24 8.24s-3.7 8.24-8.24 8.24zm4.52-6.17c-.25-.12-1.47-.72-1.7-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.24-1.48-1.39-1.73-.14-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.12-.14.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.4-.42-.56-.43h-.47c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.75.59.26 1.05.41 1.41.53.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.07.15-1.18-.06-.11-.22-.18-.47-.3z"/></svg>
-        <span>Send Invitation via WhatsApp</span>
-      </button>
-
-      <div class="preview-chip">
-        <span>Test Invitation: </span><a id="test-link" href="#" target="_blank">Open Link in New Tab ↗</a>
+      <button id="create-invite" class="btn-wa" type="submit">Save &amp; send invitation</button>
+    </form>
+    <div class="result-box" id="saved-link" hidden>
+      <label for="final-url">Personal invitation link</label><div class="url-input-wrap">
+        <input type="text" id="final-url" readonly><button class="btn-gold" id="copy-btn" type="button">Copy</button>
       </div>
     </div>
+    <p class="preview-chip"><a id="test-link" target="_blank" rel="noopener">Preview invitation</a></p>
+    <button id="download-book" class="btn-gold" type="button">Download Excel guest list</button>
+    <p id="host-status" role="status"></p>
   </div>
-
-  <script>
-    const nameInput = document.getElementById('guest-name');
-    const gentsInput = document.getElementById('gents-count');
-    const ladiesInput = document.getElementById('ladies-count');
-    const urlOutput = document.getElementById('final-url');
-    const testLink = document.getElementById('test-link');
-    const copyBtn = document.getElementById('copy-btn');
-    const waBtn = document.getElementById('wa-share-btn');
-
-    function buildUrl() {
-      const name = (nameInput.value || '').trim();
-      const g = gentsInput.value || '2';
-      const l = ladiesInput.value || '2';
-
-      const url = new URL(location.protocol === 'file:' ? 'index.html' : './', location.href);
-      if (name) url.searchParams.set('to', name);
-      url.searchParams.set('g', g);
-      url.searchParams.set('l', l);
-
-      urlOutput.value = url.href;
-      testLink.href = url.href;
-    }
-
-    nameInput.addEventListener('input', buildUrl);
-    gentsInput.addEventListener('input', buildUrl);
-    ladiesInput.addEventListener('input', buildUrl);
-    buildUrl();
-
-    copyBtn.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(urlOutput.value);
-        copyBtn.textContent = 'Copied!';
-        setTimeout(() => { copyBtn.textContent = 'Copy'; }, 2000);
-      } catch (e) {
-        urlOutput.select();
-        document.execCommand('copy');
-      }
-    });
-
-    waBtn.addEventListener('click', () => {
-      const name = (nameInput.value || '').trim() || 'Our Honoured Guest';
-      const link = urlOutput.value;
-      const text = `بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\nبعد السلام الجميل\n\nDear ${name},\n\nYou are warmly invited to the Wedding Celebration of Mulla Qusai & Zainab.\n\n📅 Wednesday, 13th January 2027 (6 Shaban 1448 H)\n📍 Venue: H.K Bethak\n⏰ Time: Waqt Maghrib baad 7:15 PM\n\nPlease view your personalized digital invitation & RSVP here:\n${link}`;
-
-      const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-      window.open(waUrl, '_blank');
-    });
-  </script>
+  <script src="js/host.js"></script>
 </body>
 </html>

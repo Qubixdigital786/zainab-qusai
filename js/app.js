@@ -4,7 +4,6 @@
  */
 
 const WEDDING_DATE = new Date('2027-01-13T19:15:00+05:30'); // 13 Jan 2027, 7:15 PM IST
-const GOOGLE_SCRIPT_WEBHOOK_URL = ''; // Paste your deployed Google Apps Script URL here
 const HOST_WHATSAPP_NUMBER = ''; // Optional host phone number (e.g. '919876543210')
 
 // --- 1. Parameter Extraction ---
@@ -160,56 +159,80 @@ function initRSVP() {
       const input = document.getElementById(targetId);
       if (input) {
         let val = parseInt(input.value, 10) || 0;
-        val = Math.max(0, Math.min(25, val + step));
+        val = Math.max(0, Math.min(Number(input.max || 25), val + step));
         input.value = val;
       }
     });
   });
 
-  // Submit via Google Sheets Webhook
-  if (form) {
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const submitBtn = document.getElementById('rsvp-submit-btn');
-      const formData = new FormData(form);
-      const data = {
-        timestamp: new Date().toISOString(),
-        name: formData.get('name'),
-        attending: formData.get('attending'),
-        gents: formData.get('attending') === 'No' ? 0 : formData.get('gents'),
-        ladies: formData.get('attending') === 'No' ? 0 : formData.get('ladies'),
-        message: formData.get('message') || ''
-      };
-
-      if (submitBtn) submitBtn.disabled = true;
-      if (statusEl) {
-        statusEl.hidden = false;
-        statusEl.className = 'rsvp-status';
-        statusEl.textContent = 'Recording your RSVP...';
-      }
-
-      if (GOOGLE_SCRIPT_WEBHOOK_URL) {
-        try {
-          await fetch(GOOGLE_SCRIPT_WEBHOOK_URL, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(data)
-          });
-          statusEl.className = 'rsvp-status success';
-          statusEl.textContent = '✓ Shukran! Your RSVP has been recorded in the spreadsheet.';
-        } catch (err) {
-          statusEl.className = 'rsvp-status';
-          statusEl.textContent = 'RSVP received! Please confirm via WhatsApp below.';
-        }
-      } else {
-        statusEl.className = 'rsvp-status success';
-        statusEl.textContent = '✓ Thank you! Please send a direct WhatsApp confirmation below.';
-      }
-
-      if (submitBtn) submitBtn.disabled = false;
-    });
+  const token = window.weddingAppsScriptInvite || new URLSearchParams(location.hash.slice(1)).get('invite');
+  const button = document.getElementById('rsvp-submit-btn');
+  let revision = null;
+  function notice(message, success = false) {
+    statusEl.hidden = false;
+    statusEl.className = success ? 'rsvp-status success' : 'rsvp-status';
+    statusEl.textContent = message;
   }
+  async function guestRequest(options = {}) {
+    if (window.weddingAppsScriptInvite && window.google?.script?.run) {
+      return new Promise((resolve, reject) => {
+        const rpc = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+        if (options.method === 'POST') rpc.saveWeddingReply(token, JSON.parse(options.body));
+        else rpc.readWeddingInvite(token);
+      });
+    }
+    const response = await fetch('/api/guest', {
+      ...options,
+      headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'}
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
+      throw Error(result.error || 'The invitation service is unavailable. Please try again.');
+    }
+    return result;
+  }
+  if (token) {
+    waBtn.hidden = true;
+    waBtn.style.display = 'none';
+    button.disabled = true;
+    guestRequest().then(guest => {
+      params.to = guest.name;
+      params.isPersonalized = true;
+      params.gents = guest.g;
+      params.ladies = guest.l;
+      personalize();
+      revision = guest.revision;
+      form.elements.name.value = guest.reply_name || guest.name;
+      form.elements.gents.max = guest.g;
+      form.elements.ladies.max = guest.l;
+      form.elements.gents.value = guest.rg ?? guest.g;
+      form.elements.ladies.value = guest.rl ?? guest.l;
+      form.elements.message.value = guest.note;
+      form.elements.attending.value = guest.attendance === 'No' ? 'No' : 'Yes';
+      countersRow.style.display = guest.attendance === 'No' ? 'none' : 'flex';
+      button.disabled = false;
+      if (revision) notice('Your previous RSVP is shown below. You can update it here.', true);
+    }).catch(error => notice(error.message));
+  }
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!token || revision === null) {
+      notice('Open the personal link from your WhatsApp invitation to save your RSVP.');
+      return;
+    }
+    button.disabled = true;
+    const fields = form.elements;
+    try {
+      const result = await guestRequest({method:'POST', body:JSON.stringify({
+        name:fields.name.value, attending:fields.attending.value,
+        gents:Number(fields.gents.value), ladies:Number(fields.ladies.value),
+        message:fields.message.value, revision
+      })});
+      revision = result.revision;
+      notice('Shukran! Your RSVP is saved. You can return to this link to update it.', true);
+    } catch (error) { notice(error.message); }
+    finally { button.disabled = false; }
+  });
 
   // WhatsApp RSVP Button
   if (waBtn) {
