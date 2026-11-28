@@ -1,4 +1,4 @@
-# Qusai & Zainab · Royal Lavender & Butterfly E-Invite
+# Zainab weds Mulla Qusai · Royal Lavender & Butterfly E-Invite
 
 A high-performance, mobile-first digital wedding invitation website built with a **Lavender & Butterfly** theme and authentic **Lisan ud-Dawat / Arabic typography** (using the official **Kanz al-Marjaan / Al Kanz** font) for the Dawoodi Bohra community.
 

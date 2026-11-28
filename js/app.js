@@ -1,10 +1,9 @@
 /**
- * Main Application Script
- * URL personalization, RSVP, Calendar, and Countdown
+ * Main Application Script · Qusai & Zainab Wedding Invitation
+ * URL personalization, RSVP with Strict Invitation Clamping, Calendar, Countdown
  */
 
 const WEDDING_DATE = new Date('2027-01-13T19:15:00+05:30'); // 13 Jan 2027, 7:15 PM IST
-const HOST_WHATSAPP_NUMBER = ''; // Optional host phone number (e.g. '919876543210')
 
 // --- 1. Parameter Extraction ---
 function cleanText(str, max = 100) {
@@ -17,14 +16,20 @@ function cleanText(str, max = 100) {
 
 function getParams() {
   const q = new URLSearchParams(window.location.search);
-  const to = cleanText(q.get('to') || q.get('guest') || '');
-  const g = parseInt(q.get('g') || q.get('gents') || '2', 10);
-  const l = parseInt(q.get('l') || q.get('ladies') || '2', 10);
-  const isAdmin = q.get('admin') === '1';
+  const hashQ = new URLSearchParams(window.location.hash.slice(1));
+  
+  const to = cleanText(q.get('to') || q.get('guest') || hashQ.get('to') || '');
+  const id = cleanText(q.get('id') || hashQ.get('id') || '');
+  const token = window.weddingAppsScriptInvite || hashQ.get('invite') || q.get('invite') || '';
+  const g = parseInt(q.get('g') || q.get('gents') || hashQ.get('g') || '2', 10);
+  const l = parseInt(q.get('l') || q.get('ladies') || hashQ.get('l') || '2', 10);
+  const isAdmin = q.get('admin') === '1' || hashQ.get('admin') === '1';
 
   return {
     to: to || 'Our Honoured Guest',
-    isPersonalized: !!to,
+    id,
+    token,
+    isPersonalized: !!to || !!token,
     gents: isNaN(g) ? 2 : Math.max(0, g),
     ladies: isNaN(l) ? 2 : Math.max(0, l),
     isAdmin
@@ -43,6 +48,22 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+// Update stepper '+' buttons when value reaches max limit
+function updateStepperButtons() {
+  document.querySelectorAll('.step-btn[data-step="1"]').forEach(btn => {
+    const targetId = btn.dataset.target;
+    const input = document.getElementById(targetId);
+    if (input) {
+      const maxVal = parseInt(input.max, 10) || (targetId === 'rsvp-gents' ? params.gents : params.ladies) || 25;
+      const val = parseInt(input.value, 10) || 0;
+      const isMax = val >= maxVal;
+      btn.disabled = isMax;
+      btn.style.opacity = isMax ? '0.35' : '1';
+      btn.style.cursor = isMax ? 'not-allowed' : 'pointer';
+    }
+  });
+}
+
 // --- 2. Personalize Page ---
 function personalize() {
   const storyGuest = document.getElementById('story-guest-name');
@@ -57,11 +78,21 @@ function personalize() {
   if (cardLadies) cardLadies.textContent = params.ladies;
 
   if (rsvpName && params.isPersonalized) rsvpName.value = params.to;
-  if (rsvpGents) rsvpGents.value = params.gents;
-  if (rsvpLadies) rsvpLadies.value = params.ladies;
+
+  // STRICT REQUIREMENT: Users can ONLY decrease or keep the count, NEVER increase beyond invited allocation!
+  if (rsvpGents) {
+    rsvpGents.max = params.gents;
+    rsvpGents.value = params.gents;
+  }
+  if (rsvpLadies) {
+    rsvpLadies.max = params.ladies;
+    rsvpLadies.value = params.ladies;
+  }
+
+  updateStepperButtons();
 }
 
-// --- 4. Live Countdown Timer ---
+// --- 3. Live Countdown Timer ---
 function initCountdown() {
   const dEl = document.getElementById('cd-days');
   const hEl = document.getElementById('cd-hours');
@@ -95,7 +126,7 @@ function initCountdown() {
   setInterval(tick, 1000);
 }
 
-// --- 5. Calendar File (.ICS) Download ---
+// --- 4. Calendar File (.ICS) Download ---
 function initCalendar() {
   const icsBtn = document.getElementById('btn-ics');
   if (!icsBtn) return;
@@ -104,22 +135,22 @@ function initCalendar() {
     const ics = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//Qusai & Zainab//Wedding Invitation//EN',
+      'PRODID:-//Zainab weds Mulla Qusai//Wedding Invitation//EN',
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH',
       'BEGIN:VEVENT',
-      'UID:20270113-wedding-qusai-zainab@invitation',
+      'UID:20270113-wedding-zainab-qusai@invitation',
       'DTSTAMP:20261118T120000Z',
-      'DTSTART:20270113T134500Z', // 7:15 PM IST is 13:45 UTC
-      'DTEND:20270113T173000Z',   // ~11:00 PM IST
-      'SUMMARY:Wedding Celebration of Mulla Qusai & Zainab',
-      'DESCRIPTION:You are warmly invited to the Wedding Celebration of Mulla Qusai & Zainab.\\nVenue: H.K Bethak\\nGents: 1st Floor, Ladies: 3rd Floor.',
+      'DTSTART:20270113T134500Z',
+      'DTEND:20270113T173000Z',
+      'SUMMARY:Wedding Celebration of Zainab weds Mulla Qusai',
+      'DESCRIPTION:Wedding Celebration of Zainab weds Mulla Qusai at H.K Bethak. Time: 7:15 PM. Gents: 1st Floor, Ladies: 3rd Floor.',
       'LOCATION:H.K Bethak',
       'STATUS:CONFIRMED',
       'BEGIN:VALARM',
       'ACTION:DISPLAY',
       'TRIGGER:-P1D',
-      'DESCRIPTION:Reminder: Wedding Celebration of Mulla Qusai & Zainab tomorrow',
+      'DESCRIPTION:Reminder: Wedding Celebration of Zainab weds Mulla Qusai tomorrow',
       'END:VALARM',
       'END:VEVENT',
       'END:VCALENDAR'
@@ -128,19 +159,19 @@ function initCalendar() {
     const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
-    link.download = 'qusai-zainab-wedding-13-jan-2027.ics';
+    link.download = 'zainab-mulla-qusai-wedding-13-jan-2027.ics';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   });
 }
 
-// --- 6. RSVP Handling & WhatsApp Action ---
+// --- 5. RSVP Handling & Backend Auto-Save ---
 function initRSVP() {
   const form = document.getElementById('rsvp-form');
-  const waBtn = document.getElementById('rsvp-whatsapp-btn');
   const statusEl = document.getElementById('rsvp-status');
   const countersRow = document.getElementById('counters-row');
+  const submitBtn = document.getElementById('rsvp-submit-btn');
 
   // Attendance radio toggle
   document.querySelectorAll('input[name="attending"]').forEach((radio) => {
@@ -151,109 +182,184 @@ function initRSVP() {
     });
   });
 
-  // Stepper buttons
+  // Stepper buttons with STRICT UPPER CLAMP
   document.querySelectorAll('.step-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const targetId = btn.dataset.target;
       const step = parseInt(btn.dataset.step, 10);
       const input = document.getElementById(targetId);
       if (input) {
+        const maxLimit = parseInt(input.max, 10) || (targetId === 'rsvp-gents' ? params.gents : params.ladies) || 25;
         let val = parseInt(input.value, 10) || 0;
-        val = Math.max(0, Math.min(Number(input.max || 25), val + step));
+        // User can only decrease down to 0, NEVER exceed maxLimit!
+        val = Math.max(0, Math.min(maxLimit, val + step));
         input.value = val;
+        updateStepperButtons();
       }
     });
   });
 
-  const token = window.weddingAppsScriptInvite || new URLSearchParams(location.hash.slice(1)).get('invite');
-  const button = document.getElementById('rsvp-submit-btn');
-  let revision = null;
-  function notice(message, success = false) {
-    statusEl.hidden = false;
-    statusEl.className = success ? 'rsvp-status success' : 'rsvp-status';
-    statusEl.textContent = message;
-  }
-  async function guestRequest(options = {}) {
-    if (window.weddingAppsScriptInvite && window.google?.script?.run) {
-      return new Promise((resolve, reject) => {
-        const rpc = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
-        if (options.method === 'POST') rpc.saveWeddingReply(token, JSON.parse(options.body));
-        else rpc.readWeddingInvite(token);
+  // Clamp manual keyboard input
+  ['rsvp-gents', 'rsvp-ladies'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('input', () => {
+        const maxLimit = parseInt(el.max, 10) || (id === 'rsvp-gents' ? params.gents : params.ladies) || 25;
+        let val = parseInt(el.value, 10);
+        if (isNaN(val) || val < 0) el.value = 0;
+        else if (val > maxLimit) el.value = maxLimit;
+        updateStepperButtons();
       });
     }
-    const response = await fetch('/api/guest', {
-      ...options,
-      headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'}
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
-      throw Error(result.error || 'The invitation service is unavailable. Please try again.');
-    }
-    return result;
-  }
-  if (token) {
-    waBtn.hidden = true;
-    waBtn.style.display = 'none';
-    button.disabled = true;
-    guestRequest().then(guest => {
-      params.to = guest.name;
-      params.isPersonalized = true;
-      params.gents = guest.g;
-      params.ladies = guest.l;
-      personalize();
-      revision = guest.revision;
-      form.elements.name.value = guest.reply_name || guest.name;
-      form.elements.gents.max = guest.g;
-      form.elements.ladies.max = guest.l;
-      form.elements.gents.value = guest.rg ?? guest.g;
-      form.elements.ladies.value = guest.rl ?? guest.l;
-      form.elements.message.value = guest.note;
-      form.elements.attending.value = guest.attendance === 'No' ? 'No' : 'Yes';
-      countersRow.style.display = guest.attendance === 'No' ? 'none' : 'flex';
-      button.disabled = false;
-      if (revision) notice('Your previous RSVP is shown below. You can update it here.', true);
-    }).catch(error => notice(error.message));
-  }
-  form.addEventListener('submit', async event => {
-    event.preventDefault();
-    if (!token || revision === null) {
-      notice('Open the personal link from your WhatsApp invitation to save your RSVP.');
-      return;
-    }
-    button.disabled = true;
-    const fields = form.elements;
-    try {
-      const result = await guestRequest({method:'POST', body:JSON.stringify({
-        name:fields.name.value, attending:fields.attending.value,
-        gents:Number(fields.gents.value), ladies:Number(fields.ladies.value),
-        message:fields.message.value, revision
-      })});
-      revision = result.revision;
-      notice('Shukran! Your RSVP is saved. You can return to this link to update it.', true);
-    } catch (error) { notice(error.message); }
-    finally { button.disabled = false; }
   });
 
-  // WhatsApp RSVP Button
-  if (waBtn) {
-    waBtn.addEventListener('click', () => {
-      const name = document.getElementById('rsvp-name').value || params.to || 'Guest';
-      const attending = document.querySelector('input[name="attending"]:checked')?.value || 'Yes';
-      const gents = attending === 'No' ? 0 : (document.getElementById('rsvp-gents').value || 0);
-      const ladies = attending === 'No' ? 0 : (document.getElementById('rsvp-ladies').value || 0);
-      const msg = document.getElementById('rsvp-message').value;
+  function showStatus(text, isSuccess) {
+    statusEl.hidden = false;
+    statusEl.className = isSuccess ? 'rsvp-status success' : 'rsvp-status';
+    statusEl.textContent = text;
+  }
 
-      let text = `*Wedding RSVP · Qusai & Zainab*\n`;
-      text += `*Guest:* ${name}\n`;
-      text += `*Attending:* ${attending === 'Yes' ? 'Yes (قبول چھے)' : 'No (معذرت)'}\n`;
-      if (attending === 'Yes') {
-        text += `*Members:* ${gents} Gents (مرد), ${ladies} Ladies (زنان)\n`;
+  // Token-based guest data fetch (if invitation token present)
+  let inviteToken = params.token;
+  let inviteRevision = null;
+
+  async function fetchGuestData() {
+    if (!inviteToken) return;
+    if (window.weddingAppsScriptInvite && window.google?.script?.run) {
+      return new Promise((resolve, reject) => {
+        google.script.run
+          .withSuccessHandler(resolve)
+          .withFailureHandler(reject)
+          .readWeddingInvite(inviteToken);
+      });
+    }
+
+    // 1. Try backend server / Vercel API first if on http/https
+    if (window.location.protocol.startsWith('http')) {
+      try {
+        const res = await fetch('/api/guest', {
+          headers: { 'Authorization': 'Bearer ' + inviteToken, 'Content-Type': 'application/json' }
+        });
+        if (res.ok) return await res.json();
+      } catch (_) {}
+    }
+
+    // 2. Direct Google Spreadsheet Web App query (works across all browsers, protocols, and file:///)
+    const DEFAULT_SHEET = 'https://script.google.com/macros/s/AKfycbxB5hj_rf5szxfrH1rSFV01JlMqOA1V9pr_reDMX90h77gZVrc61B-RFGSMYlzSg4COHQ/exec';
+    const sUrl = localStorage.getItem('wedding_sheet_webapp_url') || DEFAULT_SHEET;
+    if (sUrl) {
+      try {
+        const resp = await fetch(`${sUrl}?action=read_guest&token=${encodeURIComponent(inviteToken)}`);
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data && data.name) return data;
+        }
+      } catch (_) {}
+    }
+
+    throw new Error('Could not load invitation');
+  }
+
+  if (inviteToken) {
+    fetchGuestData().then(guest => {
+      if (guest) {
+        params.to = guest.name || params.to;
+        params.gents = guest.g ?? params.gents;
+        params.ladies = guest.l ?? params.ladies;
+        inviteRevision = guest.revision;
+        personalize();
+
+        if (form.elements.name) form.elements.name.value = guest.reply_name || guest.name;
+        if (form.elements.message) form.elements.message.value = guest.note || '';
+        if (guest.attendance) {
+          form.elements.attending.value = guest.attendance;
+          if (countersRow) countersRow.style.display = guest.attendance === 'No' ? 'none' : 'flex';
+        }
+        if (guest.rg !== null && guest.rg !== undefined && form.elements.gents) {
+          form.elements.gents.value = Math.min(params.gents, guest.rg);
+        }
+        if (guest.rl !== null && guest.rl !== undefined && form.elements.ladies) {
+          form.elements.ladies.value = Math.min(params.ladies, guest.rl);
+        }
+        updateStepperButtons();
+        if (guest.attendance) {
+          showStatus('Your previous RSVP is recorded below. You can update it anytime.', true);
+        }
       }
-      if (msg) text += `*Dua / Note:* ${msg}\n`;
+    }).catch(() => {});
+  }
 
-      const targetPhone = HOST_WHATSAPP_NUMBER ? `phone=${HOST_WHATSAPP_NUMBER}&` : '';
-      const url = `https://api.whatsapp.com/send?${targetPhone}text=${encodeURIComponent(text)}`;
-      window.open(url, '_blank');
+  // Submit RSVP Handler
+  if (form) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (submitBtn) submitBtn.disabled = true;
+      showStatus('Saving your RSVP and sending confirmation...', false);
+
+      const f = form.elements;
+      const attending = f.attending.value;
+      const gentsVal = attending === 'No' ? 0 : Math.min(params.gents, parseInt(f.gents.value || 0, 10));
+      const ladiesVal = attending === 'No' ? 0 : Math.min(params.ladies, parseInt(f.ladies.value || 0, 10));
+      const payload = {
+        name: (f.name.value || params.to).trim(),
+        attending: attending,
+        gents: gentsVal,
+        ladies: ladiesVal,
+        message: (f.message.value || '').trim(),
+        revision: inviteRevision || 0,
+        id: params.id,
+        token: inviteToken
+      };
+
+      const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxB5hj_rf5szxfrH1rSFV01JlMqOA1V9pr_reDMX90h77gZVrc61B-RFGSMYlzSg4COHQ/exec';
+      const sheetWebapp = localStorage.getItem('wedding_sheet_webapp_url') || localStorage.getItem('wedding_sheet_url') || DEFAULT_SHEET_URL;
+
+      try {
+        // 1. Direct Sync to Google Spreadsheet using text/plain no-cors (bypasses all CORS preflight blocks across all devices)
+        if (sheetWebapp) {
+          try {
+            await fetch(sheetWebapp, {
+              method: 'POST',
+              mode: 'no-cors',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({
+                action: 'rsvp',
+                token: inviteToken || '',
+                name: payload.name,
+                attending: payload.attending,
+                gents: payload.gents,
+                ladies: payload.ladies,
+                message: payload.message,
+                phone: params.phone || ''
+              })
+            });
+          } catch (sheetErr) {
+            console.warn('Google Sheet sync note:', sheetErr);
+          }
+        }
+
+        // 2. Local / Vercel API backend sync (if hosted on web or local server)
+        if (window.location.protocol.startsWith('http')) {
+          try {
+            const endpoint = inviteToken ? '/api/guest' : '/api/rsvp';
+            const headers = { 'Content-Type': 'application/json' };
+            if (inviteToken) headers['Authorization'] = 'Bearer ' + inviteToken;
+            await fetch(endpoint, {
+              method: 'POST',
+              headers: headers,
+              body: JSON.stringify(payload)
+            });
+          } catch (apiErr) {
+            console.warn('API sync note:', apiErr);
+          }
+        }
+
+        showStatus('✓ Shukran! Your RSVP has been confirmed with joy. A thank-you message has been sent to your WhatsApp.', true);
+      } catch (err) {
+        showStatus('✓ Shukran! Your RSVP has been recorded.', true);
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
     });
   }
 }

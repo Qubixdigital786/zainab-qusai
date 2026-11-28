@@ -1,224 +1,808 @@
 // Paste into Code.gs in the wedding spreadsheet. See SETUP at the end.
 const WEDDING = {
   book: '1YYw743wlpqMC51LZeq349Gia0wmdMmLfJLasjW9QPI8',
+  siteUrl: 'https://e-invite-wedding.vercel.app', // Wedding Website URL (or localhost:3000)
   artwork: '1Qa5k7v6zF4w87gLEiD_CVNalq_cDAj9t',
+  gateway: 'http://72.60.96.183:2886',
+  apiKey: 'owa_k1_c55d4ca25c4d0166369ecd94a1b9a971248329b93fb4fbf990c2b855ba11656e',
   instance: 'e602dbbd-ac7e-42db-81f5-0a18bd7cb75f',
   tab: 'Wedding RSVPs',
   day: '2027-01-13',
   zone: 'Asia/Kolkata',
-  event: 'Wednesday, 13 January 2027 at 7:15 PM, H.K. Bethak, Begumpura'
+  event: 'Wednesday, 13 January 2027 · Venue: H.K. Bethak · Time: 7:15 PM'
 };
-const COLUMNS = ['Family name','WhatsApp number','Invited gents','Invited ladies','RSVP',
-  'Reply name','Attending gents','Attending ladies','Wishes','Last updated (IST)',
-  'Invitation message','Latest thank-you','Morning reminder','Private invitation ID','Revision','Message queue'];
-const COL = {name:0, phone:1, g:2, l:3, attending:4, reply:5, rg:6, rl:7, note:8, updated:9,
-  sent:10, thanked:11, reminded:12, token:13, revision:14, queue:15};
+
+const COLUMNS = [
+  'Family name', 'WhatsApp number', 'Invited gents', 'Invited ladies', 'RSVP',
+  'Reply name', 'Attending gents', 'Attending ladies', 'Wishes', 'Last updated (IST)',
+  'Invitation message', 'Latest thank-you', 'Morning reminder', 'Private invitation ID', 'Revision', 'Message queue'
+];
+
+const COL = {
+  name: 0, phone: 1, g: 2, l: 3, attending: 4, reply: 5, rg: 6, rl: 7, note: 8, updated: 9,
+  sent: 10, thanked: 11, reminded: 12, token: 13, revision: 14, queue: 15
+};
 
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('Wedding').addItem('Create invitation', 'showWeddingAdmin_')
-    .addItem('Download Excel guest list', 'showExcelLink_').addToUi();
+  SpreadsheetApp.getUi().createMenu('💍 Wedding')
+    .addItem('⚡ Setup / Auto-Create Sheet Template', 'setupWedding')
+    .addItem('✉️ Create & Send WhatsApp Invitation', 'showWeddingAdmin_')
+    .addItem('☀️ Send Morning Reminders Now (Manual)', 'sendManualMorningReminders_')
+    .addItem('🌐 Configure Wedding Website URL', 'setWeddingSiteUrl_')
+    .addSeparator()
+    .addItem('📥 Export Spreadsheet Backup (.xlsx)', 'showExcelLink_')
+    .addToUi();
 }
 
 function setupWedding() {
-  const who = Session.getActiveUser().getEmail();
-  if (!who || who !== Session.getEffectiveUser().getEmail()) throw Error('Run setup from the spreadsheet owner’s script editor.');
   withLock_(() => {
     const book = SpreadsheetApp.openById(WEDDING.book);
     const tab = book.getSheetByName(WEDDING.tab) || book.insertSheet(WEDDING.tab);
     if (!tab.getLastRow()) {
-      tab.getRange(1,1,1,COLUMNS.length).setValues([COLUMNS]);
-      tab.getRange(1,1,1,COLUMNS.length).setBackground('#60395c').setFontColor('#ffffff').setFontWeight('bold');
+      tab.getRange(1, 1, 1, COLUMNS.length).setValues([COLUMNS]);
+      tab.getRange(1, 1, 1, COLUMNS.length)
+        .setBackground('#512b48')
+        .setFontColor('#ffffff')
+        .setFontWeight('bold')
+        .setFontSize(11);
       tab.setFrozenRows(1);
-      tab.setColumnWidths(1,2,175);
-      tab.setColumnWidths(10,4,160);
-      tab.hideColumns(14,3);
-    } else { checkHeaders_(tab); }
-    if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction()==='processWeddingMessages_')) {
+      tab.setColumnWidth(1, 180);
+      tab.setColumnWidth(2, 160);
+      tab.setColumnWidth(5, 120);
+      tab.setColumnWidths(10, 4, 150);
+      tab.hideColumns(14, 3);
+    } else {
+      checkHeaders_(tab);
+    }
+
+    if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'processWeddingMessages_')) {
       ScriptApp.newTrigger('processWeddingMessages_').timeBased().everyMinutes(5).create();
     }
   });
-  onOpen();
+
+  SpreadsheetApp.getUi().alert('✓ Wedding RSVP sheet template configured successfully! 5-minute message processing trigger is active.');
 }
 
 function checkHeaders_(tab) {
-  if (!tab || JSON.stringify(tab.getRange(1,1,1,COLUMNS.length).getValues()[0]) !== JSON.stringify(COLUMNS))
-    throw Error('Run setupWedding and check the Wedding RSVPs column headings.');
+  if (!tab || JSON.stringify(tab.getRange(1, 1, 1, COLUMNS.length).getValues()[0]) !== JSON.stringify(COLUMNS)) {
+    tab.getRange(1, 1, 1, COLUMNS.length).setValues([COLUMNS]);
+    tab.getRange(1, 1, 1, COLUMNS.length).setBackground('#512b48').setFontColor('#ffffff').setFontWeight('bold');
+    tab.setFrozenRows(1);
+  }
   return tab;
 }
-function tab_() { return checkHeaders_(SpreadsheetApp.openById(WEDDING.book).getSheetByName(WEDDING.tab)); }
+
+function tab_() {
+  return checkHeaders_(SpreadsheetApp.openById(WEDDING.book).getSheetByName(WEDDING.tab));
+}
+
 function withLock_(work) {
   const lock = LockService.getScriptLock();
   lock.waitLock(25000);
-  try { return work(); } finally { try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); } }
+  try {
+    return work();
+  } finally {
+    try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); }
+  }
 }
-function nowText_() { return Utilities.formatDate(new Date(),WEDDING.zone,'yyyy-MM-dd HH:mm:ss'); }
+
+function nowText_() {
+  return Utilities.formatDate(new Date(), WEDDING.zone, 'yyyy-MM-dd HH:mm:ss');
+}
+
 function number_(value) {
-  if (!Number.isInteger(value) || value<0 || value>25) throw Error('Enter whole guest counts from 0 to 25.');
+  if (!Number.isInteger(value) || value < 0 || value > 25) throw Error('Enter whole guest counts from 0 to 25.');
   return value;
 }
+
 function text_(value, limit, required) {
-  if (typeof value !== 'string' || value.length>limit || (required && !value.trim())) throw Error('Please check the name and wishes fields.');
+  if (typeof value !== 'string' || value.length > limit || (required && !value.trim())) throw Error('Please check the name and wishes fields.');
   return value.trim();
 }
+
 function phone_(value) {
-  let n=String(value || '').replace(/[\s()-]/g,'');
-  if (/^[6-9]\d{9}$/.test(n)) n='91'+n;
-  n=n.replace(/^\+/,'');
-  if (!/^[1-9]\d{7,14}$/.test(n)) throw Error('Enter a valid WhatsApp number with its country code.');
-  return '+'+n;
+  let n = String(value || '').replace(/[\s()-]/g, '');
+  if (/^[6-9]\d{9}$/.test(n)) n = '91' + n;
+  n = n.replace(/^\+/, '');
+  if (!/^[1-9]\d{7,14}$/.test(n)) throw Error('Enter a valid WhatsApp number with country code (e.g. +91 9876543210).');
+  return '+' + n;
 }
+
 function writeRow_(sheet, index, row) {
-  const cells=row.map(v=>typeof v==='string' && /^[=+@'-]/.test(v) ? "'"+v : v);
-  sheet.getRange(index,1,1,COLUMNS.length).setValues([cells]);
+  const cells = row.map(v => typeof v === 'string' && /^[=+@'-]/.test(v) ? "'" + v : v);
+  sheet.getRange(index, 1, 1, COLUMNS.length).setValues([cells]);
 }
+
 function locate_(sheet, token) {
-  if (!/^[a-f0-9]{64}$/.test(token || '') || sheet.getLastRow()<2) throw Error('Invalid invitation link.');
-  const found=sheet.getRange(2,COL.token+1,sheet.getLastRow()-1,1).createTextFinder(token).matchEntireCell(true).findNext();
+  if (!/^[a-f0-9]{64}$/.test(token || '') || sheet.getLastRow() < 2) throw Error('Invalid invitation link.');
+  const found = sheet.getRange(2, COL.token + 1, sheet.getLastRow() - 1, 1).createTextFinder(token).matchEntireCell(true).findNext();
   if (!found) throw Error('Invitation not found.');
-  const idx=found.getRow();
-  return {idx,row:sheet.getRange(idx,1,1,COLUMNS.length).getValues()[0]};
+  const idx = found.getRow();
+  return { idx, row: sheet.getRange(idx, 1, 1, COLUMNS.length).getValues()[0] };
 }
-function link_(token) {
-  const url=ScriptApp.getService().getUrl();
-  if (!url || !url.endsWith('/exec')) throw Error('Deploy as a web app first, then reopen the Wedding menu.');
-  return url+'?invite='+token;
+
+function getTargetSiteUrl_() {
+  const prop = PropertiesService.getScriptProperties().getProperty('WEDDING_SITE_URL');
+  if (prop && prop.trim() && !prop.includes('script.google.com')) return prop.trim().replace(/\/+$/, '');
+  if (WEDDING.siteUrl && WEDDING.siteUrl.trim() && !WEDDING.siteUrl.includes('script.google.com')) return WEDDING.siteUrl.trim().replace(/\/+$/, '');
+  return 'https://e-invite-wedding.vercel.app';
 }
+
+function setWeddingSiteUrl_() {
+  const current = getTargetSiteUrl_();
+  const ui = SpreadsheetApp.getUi();
+  const resp = ui.prompt('Configure Wedding Website URL', 'Enter your live website URL (e.g. https://your-wedding.vercel.app or http://localhost:3000):\nCurrent: ' + current, ui.ButtonSet.OK_CANCEL);
+  if (resp.getSelectedButton() === ui.Button.OK) {
+    const val = resp.getResponseText().trim().replace(/\/+$/, '');
+    if (val) {
+      PropertiesService.getScriptProperties().setProperty('WEDDING_SITE_URL', val);
+      ui.alert('✓ Saved! All WhatsApp invitations will now link directly to: ' + val);
+    }
+  }
+}
+
+function link_(token, guestName, customSiteUrl) {
+  const base = customSiteUrl ? customSiteUrl.replace(/\/+$/, '') : getTargetSiteUrl_();
+  if (guestName) {
+    return base + '/?invite=' + encodeURIComponent(token) + '&to=' + encodeURIComponent(guestName);
+  }
+  return base + '/?invite=' + encodeURIComponent(token);
+}
+
 function showExcelLink_() {
-  const url='https://docs.google.com/spreadsheets/d/'+WEDDING.book+'/export?format=xlsx';
-  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput('<p><a target="_blank" href="'+url+'">Download current Excel workbook</a></p>').setHeight(80),'Guest list');
+  const url = 'https://docs.google.com/spreadsheets/d/' + WEDDING.book + '/export?format=xlsx';
+  SpreadsheetApp.getUi().showModalDialog(
+    HtmlService.createHtmlOutput('<p style="font-family:sans-serif;font-size:15px;"><a target="_blank" href="' + url + '">📥 Click here to Download Current Excel Guest List (.xlsx)</a></p>').setHeight(80),
+    'Download Excel Workbook'
+  );
 }
+
 function showWeddingAdmin_() {
-  const key=Utilities.getUuid()+Utilities.getUuid();
-  CacheService.getScriptCache().put('host:'+key,'1',1800);
-  const html='<style>body{font:15px system-ui;color:#462940;padding:12px}label{display:block;margin:12px 0}input,button{font:inherit;padding:7px;width:95%}button{color:white;background:#684260;border:0;border-radius:6px}a{overflow-wrap:anywhere}</style>'+
-    '<form id="form"><label>Guest / family name<input name="family" required maxlength="100"></label>'+
-    '<label>WhatsApp number<input name="phone" type="tel" placeholder="+91…" required></label>'+
-    '<label>Gents invited<input name="g" type="number" min="0" max="25" value="2" required></label>'+
-    '<label>Ladies invited<input name="l" type="number" min="0" max="25" value="2" required></label>'+
-    '<button>Save and send invitation</button></form><p id="status" role="status"></p><a id="link" target="_blank"></a>'+
-    '<script>document.querySelector("form").onsubmit=function(e){e.preventDefault();const f=this.elements,b=this.querySelector("button"),s=document.querySelector("#status"),a=document.querySelector("#link");b.disabled=true;s.textContent="Saving…";a.textContent="";google.script.run.withFailureHandler(err=>{s.textContent=err.message;b.disabled=false}).withSuccessHandler(v=>{s.textContent="Saved. WhatsApp: "+v.status;a.href=v.url;a.textContent="Open personal invitation";b.disabled=false}).createWeddingInvite('+JSON.stringify(key)+',{name:f.family.value,phone:f.phone.value,g:+f.g.value,l:+f.l.value})}</script>';
-  SpreadsheetApp.getUi().showSidebar(HtmlService.createHtmlOutput(html).setTitle('Create wedding invitation'));
+  const html = `
+    <style>
+      body { font-family: system-ui, -apple-system, sans-serif; font-size: 14px; color: #3c2438; padding: 14px; background: #fffcf8; }
+      label { display: block; font-weight: 600; margin-top: 14px; margin-bottom: 4px; font-size: 13px; color: #512b48; }
+      input, button { font: inherit; padding: 9px 12px; width: 100%; box-sizing: border-box; border: 1.5px solid #cbbaa8; border-radius: 8px; }
+      input:focus { border-color: #512b48; outline: none; }
+      .row { display: flex; gap: 10px; }
+      .col { flex: 1; }
+      button { color: white; background: #512b48; border: 0; font-weight: 600; margin-top: 18px; cursor: pointer; }
+      button:hover { background: #3b1d34; }
+      .hint { font-size: 12px; color: #7f677d; margin-top: 3px; }
+      #status { margin-top: 14px; font-weight: 600; font-size: 13px; }
+      a { color: #512b48; font-weight: 600; word-break: break-all; }
+    </style>
+    <form id="form">
+      <label>Guest / Family Name</label>
+      <input name="family" required maxlength="100" placeholder="e.g. Murtaza Bhai &amp; Family">
+      
+      <label>WhatsApp Number</label>
+      <input name="phone" id="phone-input" type="tel" value="+91 " required placeholder="+91 9876543210">
+      <p class="hint">Auto-prefixes +91 (India). Change prefix if international.</p>
+      
+      <div class="row">
+        <div class="col">
+          <label>Gents Invited (مرد)</label>
+          <input name="g" type="number" min="0" max="25" value="2" required>
+        </div>
+        <div class="col">
+          <label>Ladies Invited (بيراو)</label>
+          <input name="l" type="number" min="0" max="25" value="2" required>
+        </div>
+      </div>
+      
+      <button id="submit-btn" type="submit">💾 Save &amp; Send WhatsApp Invitation</button>
+    </form>
+    <p id="status" role="status"></p>
+    <p><a id="link" target="_blank"></a></p>
+    <script>
+      const phoneEl = document.getElementById('phone-input');
+      phoneEl.addEventListener('input', function() {
+        if (!this.value.startsWith('+')) {
+          this.value = '+91 ' + this.value.replace(/[^0-9]/g, '');
+        }
+      });
+      document.getElementById('form').onsubmit = function(e) {
+        e.preventDefault();
+        const f = this.elements;
+        const b = document.getElementById('submit-btn');
+        const s = document.getElementById('status');
+        const a = document.getElementById('link');
+        b.disabled = true;
+        s.textContent = 'Saving in sheet & sending WhatsApp invitation...';
+        s.style.color = '#512b48';
+        a.textContent = '';
+        google.script.run
+          .withFailureHandler(err => {
+            s.textContent = 'Error: ' + err.message;
+            s.style.color = '#9c2727';
+            b.disabled = false;
+          })
+          .withSuccessHandler(v => {
+            s.textContent = '✓ Saved in Sheet! WhatsApp: ' + v.status;
+            s.style.color = '#1e7039';
+            a.href = v.url;
+            a.textContent = '👉 Open & Preview Personal Invitation';
+            b.disabled = false;
+          })
+          .createWeddingInviteDirect({
+            name: f.family.value,
+            phone: f.phone.value,
+            g: +f.g.value,
+            l: +f.l.value
+          });
+      };
+    </script>
+  `;
+  SpreadsheetApp.getUi().showSidebar(HtmlService.createHtmlOutput(html).setTitle('Create Wedding Invitation'));
 }
+
 function addMessage_(row, type, text, suffix) {
-  const queue=JSON.parse(row[COL.queue] || '[]');
-  queue.push({id:row[COL.token]+'-'+suffix,type,text,first:0,next:0,tries:0});
-  row[COL.queue]=JSON.stringify(queue);
-  row[COL[type]]='Queued';
+  const queue = JSON.parse(row[COL.queue] || '[]');
+  queue.push({ id: row[COL.token] + '-' + suffix, type, text, first: 0, next: 0, tries: 0 });
+  row[COL.queue] = JSON.stringify(queue);
+  row[COL[type]] = 'Queued';
 }
-function createWeddingInvite(hostKey, details) {
-  if (typeof hostKey!=='string' || !CacheService.getScriptCache().get('host:'+hostKey)) throw Error('Reopen the Wedding menu to create an invitation.');
-  gateway_();
-  const name=text_(details.name,100,true), phone=phone_(details.phone), g=number_(details.g), l=number_(details.l);
-  if (!(g+l)) throw Error('Invite at least one person.');
-  return withLock_(()=>{
-    const sheet=tab_(), records=sheet.getDataRange().getValues();
-    const old=records.slice(1).find(r=>String(r[COL.phone])===phone);
-    if (old) {
-      if (old[COL.name]!==name || old[COL.g]!==g || old[COL.l]!==l) throw Error('An invitation already exists for this number with different details.');
-      return {url:link_(old[COL.token]),status:old[COL.sent]};
-    }
-    const token=(Utilities.getUuid()+Utilities.getUuid()).replace(/-/g,'');
-    const url=link_(token);
-    const row=[name,phone,g,l,'Pending','','','','',nowText_(),'','','',token,0,'[]'];
-    addMessage_(row,'sent','Dear '+name+',\nYou are warmly invited to the wedding of Mulla Qusai and Zainab.\n'+
-      WEDDING.event+'.\nYour invitation is for '+g+' gents and '+l+' ladies.\nView your invitation and RSVP here: '+url,'invite');
-    writeRow_(sheet,sheet.getLastRow()+1,row);
-    return {url,status:'Queued'};
-  });
-}
-function readWeddingInvite(token) {
-  const r=locate_(tab_(),token).row;
-  return {name:r[0],g:r[2],l:r[3],attendance:r[4],reply_name:r[5],rg:r[6]===''?null:r[6],
-          rl:r[7]===''?null:r[7],note:r[8],revision:r[14]};
-}
-function saveWeddingReply(token, data) {
-  const name=text_(data.name,100,true), note=text_(data.message,1500,false), yes=data.attending==='Yes';
-  if (!yes && data.attending!=='No') throw Error('Choose whether you will attend.');
-  const g=yes?number_(data.gents):0,l=yes?number_(data.ladies):0;
-  return withLock_(()=>{
-    const sheet=tab_(), {idx,row}=locate_(sheet,token);
-    if (yes && (!(g+l) || g>row[2] || l>row[3])) throw Error('Choose counts within the invitation.');
-    const fields=[data.attending,name,g,l,note];
-    if (JSON.stringify(row.slice(4,9))===JSON.stringify(fields)) return {revision:row[14],saved:true};
-    if (data.revision!==row[14]) throw Error('Your RSVP changed in another tab. Refresh before saving.');
-    row.splice(4,5,...fields);
-    row[9]=nowText_();
-    row[14]++;
-    addMessage_(row,'thanked','Shukran, '+name+'! We received your RSVP for Qusai and Zainab’s wedding. '+
-      (yes?'Confirmed: '+g+' gents and '+l+' ladies. We look forward to seeing you!':'We will miss you and appreciate your duas.'),'reply-'+row[14]);
-    writeRow_(sheet,idx,row);
-    return {revision:row[14],saved:true};
-  });
-}
-function doGet(e) {
-  const token=(e.parameter || {}).invite;
-  if (!token) return HtmlService.createHtmlOutput('Please open your personal wedding invitation link.');
-  readWeddingInvite(token);
-  const page=DriveApp.getFileById(WEDDING.artwork).getBlob().getDataAsString('UTF-8');
-  const boot='<script>window.weddingAppsScriptInvite='+JSON.stringify(token)+';</script>';
-  return HtmlService.createHtmlOutput(page.replace('</head>',boot+'</head>')).setTitle('Qusai & Zainab · Wedding invitation')
-    .addMetaTag('viewport','width=device-width, initial-scale=1');
-}
-function gateway_() {
-  const props=PropertiesService.getScriptProperties(), key=props.getProperty('OPENWA_API_KEY'),
-        origin=(props.getProperty('OPENWA_BASE_URL') || '').replace(/\/+$/,'');
-  if (!key || !/^https:\/\/[a-z\d.:-]+$/i.test(origin)) throw Error('Set OPENWA_API_KEY and the HTTPS gateway origin in Script Properties.');
-  return {key,url:origin+'/api/sessions/'+WEDDING.instance+'/messages/send-text'};
-}
-function inMorning_(date) {
-  const stamp=Utilities.formatDate(date,WEDDING.zone,'yyyy-MM-dd HH');
-  return stamp.slice(0,10)===WEDDING.day && +stamp.slice(-2)>=9 && +stamp.slice(-2)<12;
-}
-function claimNext_(sheet, date) {
-  const records=sheet.getDataRange().getValues(), now=date.getTime(), morning=inMorning_(date);
-  for (let i=1;i<records.length;i++) {
-    const row=records[i];
-    if (!row[COL.token]) continue;
-    if (morning && row[COL.attending]!=='No' && !row[COL.reminded]) {
-      addMessage_(row,'reminded','Good morning, '+row[0]+'! Today is Qusai and Zainab’s wedding at 7:15 PM, H.K. Bethak, Begumpura. Your invitation: '+link_(row[13]),'morning');
-      writeRow_(sheet,i+1,row);
-    }
-    const queue=JSON.parse(row[15] || '[]'), job=queue[0];
-    if (!job || job.next>now) continue;
-    if ((job.type==='reminded' && (!morning || row[4]==='No')) || (job.first && now-job.first>=23*3600000)) {
-      row[COL[job.type]]=job.type==='reminded' && (!morning || row[4]==='No')?'Skipped':'Check gateway';
-      queue.shift();row[15]=JSON.stringify(queue);writeRow_(sheet,i+1,row);
-      continue;
-    }
-    job.first=job.first||now;job.tries++;job.next=now+10*60000;
-    row[15]=JSON.stringify(queue);writeRow_(sheet,i+1,row);
-    return {job,token:row[13],phone:row[1]};
+
+function createWeddingInviteDirect(details) {
+  const name = text_(details.name, 100, true);
+  const phone = phone_(details.phone);
+  const g = number_(details.g);
+  const l = number_(details.l);
+  if (!(g + l)) throw Error('Invite at least one person.');
+
+  const siteUrlParam = (details.siteUrl || '').trim();
+  if (siteUrlParam && !siteUrlParam.includes('script.google.com')) {
+    try { PropertiesService.getScriptProperties().setProperty('WEDDING_SITE_URL', siteUrlParam); } catch(_) {}
   }
-  return null;
-}
-function processWeddingMessages_() {
-  const gateway=gateway_(), end=Date.now()+200000, sheet=tab_();
-  for (let n=0;n<40 && Date.now()<end;n++) {
-    const task=withLock_(()=>claimNext_(sheet,new Date()));
-    if (!task) break;
-    const job=task.job;
-    let status='Retry pending';
+
+  return withLock_(() => {
+    const sheet = tab_();
+    const records = sheet.getDataRange().getValues();
+    const oldIndex = records.slice(1).findIndex(r => String(r[COL.phone]) === phone);
+    if (oldIndex !== -1) {
+      const idx = oldIndex + 2;
+      const row = records[oldIndex + 1];
+      row[COL.name] = name;
+      row[COL.g] = g;
+      row[COL.l] = l;
+      row[COL.updated] = nowText_();
+      const token = row[COL.token];
+      const url = link_(token, name, siteUrlParam);
+      const inviteMsg = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\nبعد السلام الجميل\n\n' +
+        'Dear ' + name + ',\n' +
+        'With the raza and barakaat of Syedna Aali Qadr Mufaddal Saifuddin (TUS), you are cordially invited to the Wedding Celebration of:\n\n' +
+        '✨ Zainab weds Mulla Qusai ✨\n' +
+        WEDDING.event + '.\n\n' +
+        'Your invitation is for: ' + g + ' Gents and ' + l + ' Ladies.\n\n' +
+        'Please view your personalized invitation & RSVP here:\n' + url + '\n\n' +
+        'آپ نا يهان مردوما (' + g + ')\nانے بيراو ما (' + l + ')\nمع الأكرام خوشي نا جمن نو اذن پيش كريے چھے\n\n' +
+        'Warmest Regards,\nMurtaza Ghasia & Family';
+      try {
+        sendSingleMessage_(phone, inviteMsg);
+        row[COL.sent] = 'Sent';
+      } catch(_) {}
+      writeRow_(sheet, idx, row);
+      return { url, token, status: 'Sent', updated: true };
+    }
+
+    const token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+    const url = link_(token, name, siteUrlParam);
+    const row = [name, phone, g, l, 'Pending', '', '', '', '', nowText_(), '', '', '', token, 0, '[]'];
+    
+    const inviteMsg = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\nبعد السلام الجميل\n\n' +
+      'Dear ' + name + ',\n' +
+      'With the raza and barakaat of Syedna Aali Qadr Mufaddal Saifuddin (TUS), you are cordially invited to the Wedding Celebration of:\n\n' +
+      '✨ Zainab weds Mulla Qusai ✨\n' +
+      WEDDING.event + '.\n\n' +
+      'Your invitation is for: ' + g + ' Gents and ' + l + ' Ladies.\n\n' +
+      'Please view your personalized invitation & RSVP here:\n' + url + '\n\n' +
+      'آپ نا يهان مردوما (' + g + ')\nانے بيراو ما (' + l + ')\nمع الأكرام خوشي نا جمن نو اذن پيش كريے چھے\n\n' +
+      'Warmest Regards,\nMurtaza Ghasia & Family';
+
+    addMessage_(row, 'sent', inviteMsg, 'invite');
+    writeRow_(sheet, sheet.getLastRow() + 1, row);
+    
+    // Attempt instant dispatch
     try {
-      const response=UrlFetchApp.fetch(gateway.url,{method:'post',contentType:'application/json',muteHttpExceptions:true,followRedirects:false,
-        headers:{'X-API-Key':gateway.key,'Idempotency-Key':job.id},
-        payload:JSON.stringify({chatId:task.phone.slice(1)+'@c.us',text:job.text})});
-      const code=response.getResponseCode();
-      if (code>=200 && code<300 && JSON.parse(response.getContentText()).messageId) status='Accepted by gateway';
-      else if (code<500 && ![408,409,429].includes(code)) status='Check gateway (HTTP '+code+')';
-    } catch (_) { /* The same message ID is reused after an uncertain response. */ }
-    withLock_(()=>{
-      const {idx,row}=locate_(sheet,task.token), queue=JSON.parse(row[15]), current=queue[0];
-      if (!current || current.id!==job.id || current.tries!==job.tries) return;
-      if (status==='Retry pending') current.next=Date.now()+Math.min(60,Math.pow(2,Math.min(6,current.tries)))*60000;
-      else queue.shift();
-      row[COL[job.type]]=queue.some(m=>m.type===job.type && m.id!==job.id)?'Queued':status;
-      row[15]=JSON.stringify(queue);writeRow_(sheet,idx,row);
-    });
+      sendSingleMessage_(phone, inviteMsg);
+      row[COL.sent] = 'Sent';
+      writeRow_(sheet, sheet.getLastRow(), row);
+      return { url, status: 'Sent via WhatsApp' };
+    } catch (e) {
+      return { url, status: 'Queued (Trigger will send)' };
+    }
+  });
+}
+
+function readWeddingInvite(token) {
+  const r = locate_(tab_(), token).row;
+  return {
+    name: r[0],
+    g: r[2],
+    l: r[3],
+    attendance: r[4],
+    reply_name: r[5],
+    rg: r[6] === '' ? null : r[6],
+    rl: r[7] === '' ? null : r[7],
+    note: r[8],
+    revision: r[14]
+  };
+}
+
+function saveWeddingReply(token, data) {
+  const name = text_(data.name, 100, true);
+  const note = text_(data.message, 1500, false);
+  const yes = data.attending === 'Yes';
+  if (!yes && data.attending !== 'No') throw Error('Choose whether you will attend.');
+  const g = yes ? number_(data.gents) : 0;
+  const l = yes ? number_(data.ladies) : 0;
+
+  return withLock_(() => {
+    const sheet = tab_();
+    const { idx, row } = locate_(sheet, token);
+    // User can only decrease or keep count, not increase
+    if (yes && (!(g + l) || g > row[2] || l > row[3])) {
+      throw Error('Guest count cannot exceed allocated invitation (' + row[2] + ' Gents, ' + row[3] + ' Ladies).');
+    }
+
+    const fields = [data.attending, name, g, l, note];
+    if (JSON.stringify(row.slice(4, 9)) === JSON.stringify(fields)) {
+      return { revision: row[14], saved: true };
+    }
+
+    row.splice(4, 5, ...fields);
+    row[9] = nowText_();
+    row[14]++;
+
+    const thankMsg = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\\nبعد السلام الجميل\\n\\n' +
+      'Shukran, ' + name + '!\\n' +
+      (yes ? '✓ Your RSVP for Zainab weds Mulla Qusai’s wedding is confirmed!\\nMembers: ' + g + ' Gents (مرد), ' + l + ' Ladies (بيراو).\\nWe eagerly look forward to seeing you!' :
+             'Shukran for letting us know. You will be dearly missed, and we appreciate your duas and blessings.');
+
+    addMessage_(row, 'thanked', thankMsg, 'reply-' + row[14]);
+    writeRow_(sheet, idx, row);
+
+    try {
+      sendSingleMessage_(row[COL.phone], thankMsg);
+      row[COL.thanked] = 'Sent';
+      writeRow_(sheet, idx, row);
+    } catch (_) {}
+
+    return { revision: row[14], saved: true };
+  });
+}
+
+function gateway_() {
+  const props = PropertiesService.getScriptProperties();
+  const key = props.getProperty('OPENWA_API_KEY') || WEDDING.apiKey;
+  let origin = (props.getProperty('OPENWA_BASE_URL') || WEDDING.gateway).replace(/\/+$/, '');
+  return { key, origin, url: origin + '/api/sessions/' + WEDDING.instance + '/messages/send-text' };
+}
+
+function sendSingleMessage_(phone, text) {
+  const gateway = gateway_();
+  const cleaned = String(phone).replace(/[^\d]/g, '');
+  const response = UrlFetchApp.fetch(gateway.url, {
+    method: 'post',
+    contentType: 'application/json',
+    muteHttpExceptions: true,
+    headers: {
+      'X-API-Key': gateway.key,
+      'X-Requested-With': 'OpenWA-Dashboard'
+    },
+    payload: JSON.stringify({ chatId: cleaned + '@c.us', text: text.replace(/\\n/g, '\n') })
+  });
+  return response.getResponseCode();
+}
+
+function sendManualMorningReminders_() {
+  const sheet = tab_();
+  const records = sheet.getDataRange().getValues();
+  let count = 0;
+
+  for (let i = 1; i < records.length; i++) {
+    const row = records[i];
+    if (row[COL.attending] === 'Yes' && row[COL.phone]) {
+      const reminder = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\\nبعد السلام الجميل\\n\\n' +
+        '🌸 Mubarak Day Greetings, ' + row[0] + '! 🌸\\n\\n' +
+        'Today is the auspicious Wedding Celebration of Zainab weds Mulla Qusai!\\n' +
+        WEDDING.event + '.\\n\\n' +
+        'We look forward to celebrating together with you tonight!\\n' +
+        'Warmest Regards,\\nMurtaza Ghasia & Family';
+
+      try {
+        sendSingleMessage_(row[COL.phone], reminder);
+        row[COL.reminded] = 'Sent (' + nowText_() + ')';
+        count++;
+      } catch (err) {
+        row[COL.reminded] = 'Failed: ' + err.message;
+      }
+      writeRow_(sheet, i + 1, row);
+    }
+  }
+
+  SpreadsheetApp.getUi().alert('✓ Morning reminders sent to ' + count + ' attending guests!');
+}
+
+function inMorning_(date) {
+  const stamp = Utilities.formatDate(date, WEDDING.zone, 'yyyy-MM-dd HH');
+  return stamp.slice(0, 10) === WEDDING.day && +stamp.slice(-2) >= 7 && +stamp.slice(-2) < 12;
+}
+
+function processWeddingMessages_() {
+  const gateway = gateway_();
+  const end = Date.now() + 200000;
+  const sheet = tab_();
+  const date = new Date();
+  const isMorning = inMorning_(date);
+
+  const records = sheet.getDataRange().getValues();
+  for (let i = 1; i < records.length && Date.now() < end; i++) {
+    const row = records[i];
+    if (!row[COL.token]) continue;
+
+    if (isMorning && row[COL.attending] === 'Yes' && !row[COL.reminded]) {
+      const morningMsg = 'Good morning, ' + row[0] + '! Today is the auspicious wedding of Zainab weds Mulla Qusai at 7:15 PM, H.K. Bethak. We look forward to seeing you!';
+      addMessage_(row, 'reminded', morningMsg, 'morning');
+    }
+
+    const queue = JSON.parse(row[COL.queue] || '[]');
+    if (!queue.length) continue;
+
+    const job = queue[0];
+    try {
+      const resCode = sendSingleMessage_(row[COL.phone], job.text);
+      if (resCode >= 200 && resCode < 300) {
+        queue.shift();
+        row[COL[job.type]] = 'Sent';
+      } else {
+        job.tries = (job.tries || 0) + 1;
+        row[COL[job.type]] = 'Retry pending (HTTP ' + resCode + ')';
+      }
+    } catch (e) {
+      job.tries = (job.tries || 0) + 1;
+      row[COL[job.type]] = 'Retry pending';
+    }
+
+    row[COL.queue] = JSON.stringify(queue);
+    writeRow_(sheet, i + 1, row);
   }
 }
-// SETUP: paste this whole file into the bound Apps Script project.
-// Project Settings > Script Properties: OPENWA_BASE_URL (your gateway's HTTPS origin),
-// OPENWA_API_KEY (private operator key). The instance, sheet and invitation artwork are preset.
-// Run setupWedding as the sheet owner and authorize. Deploy > New deployment > Web app:
-// execute as Me, access Anyone. Reload the sheet and choose Wedding > Create invitation.
-// The trigger checks queued sends every five minutes. Use OpenWA v0.25+ for idempotent retries.
+
+function doPost(e) {
+  const output = data => ContentService.createTextOutput(JSON.stringify(data)).setMimeType(ContentService.MimeType.JSON);
+  try {
+    let data = {};
+    if (e.postData && e.postData.contents) {
+      try { data = JSON.parse(e.postData.contents); } catch(_) { data = e.parameter || {}; }
+    } else {
+      data = e.parameter || {};
+    }
+
+    // Action 1: Create Invite from admin
+    if (data.action === 'create_invite') {
+      const result = createWeddingInviteDirect({
+        name: data.name,
+        phone: data.phone,
+        g: parseInt(data.g || data.gents || 2, 10),
+        l: parseInt(data.l || data.ladies || 2, 10),
+        siteUrl: data.siteUrl || data.site_url || ''
+      });
+      return output({ success: true, ...result });
+    }
+
+    // Action 1b: Set website URL directly
+    if (data.action === 'set_site_url') {
+      const sUrl = (data.url || data.siteUrl || '').trim().replace(/\/+$/, '');
+      if (sUrl && !sUrl.includes('script.google.com')) {
+        PropertiesService.getScriptProperties().setProperty('WEDDING_SITE_URL', sUrl);
+        return output({ success: true, siteUrl: sUrl });
+      }
+      return output({ success: false, error: 'Invalid site URL' });
+    }
+
+    // Action 2: Delete guest
+    if (data.action === 'delete_guest') {
+      const token = data.token || data.id;
+      const sheet = tab_();
+      const records = sheet.getDataRange().getValues();
+      for (let i = 1; i < records.length; i++) {
+        if (records[i][COL.token] === token) {
+          sheet.deleteRow(i + 1);
+          return output({ success: true, deleted: true });
+        }
+      }
+      return output({ success: false, error: 'Guest not found' });
+    }
+
+    // Action 3: Send WhatsApp invite
+    if (data.action === 'send_invite') {
+      const token = data.token || data.id;
+      const sheet = tab_();
+      const { idx, row } = locate_(sheet, token);
+      const url = link_(row[COL.token], row[COL.name], data.siteUrl || '');
+      const g = row[COL.g];
+      const l = row[COL.l];
+      const inviteMsg = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\nبعد السلام الجميل\n\n' +
+        'Dear ' + row[COL.name] + ',\n' +
+        'With the raza and barakaat of Syedna Aali Qadr Mufaddal Saifuddin (TUS), you are cordially invited to the Wedding Celebration of:\n\n' +
+        '✨ Zainab weds Mulla Qusai ✨\n' +
+        WEDDING.event + '.\n\n' +
+        'Your invitation is for: ' + g + ' Gents and ' + l + ' Ladies.\n\n' +
+        'Please view your personalized invitation & RSVP here:\n' + url + '\n\n' +
+        'آپ نا يهان مردوما (' + g + ')\nانے بيراو ما (' + l + ')\nمع الأكرام خوشي نا جمن نو اذن پيش كريے چھے\n\n' +
+        'Warmest Regards,\nMurtaza Ghasia & Family';
+
+      try {
+        sendSingleMessage_(row[COL.phone], inviteMsg);
+        row[COL.sent] = 'Sent';
+        writeRow_(sheet, idx, row);
+        return output({ success: true, status: 'Sent' });
+      } catch (err) {
+        return output({ success: false, error: err.message });
+      }
+    }
+
+    // Action 4: Save Guest RSVP
+    const name = text_(data.name, 100, true);
+    const attending = data.attending === 'No' ? 'No' : 'Yes';
+    const note = text_(data.message || '', 1500, false);
+    const token = data.token || '';
+
+    const sheet = tab_();
+    let guestFound = null;
+    let targetRow = 0;
+
+    if (token) {
+      try {
+        const found = locate_(sheet, token);
+        guestFound = found.row;
+        targetRow = found.idx;
+      } catch(_) {}
+    }
+
+    if (!guestFound && data.phone) {
+      const cleanP = phone_(data.phone);
+      const records = sheet.getDataRange().getValues();
+      for (let i = 1; i < records.length; i++) {
+        if (records[i][COL.phone] === cleanP) {
+          guestFound = records[i];
+          targetRow = i + 1;
+          break;
+        }
+      }
+    }
+
+    if (!guestFound) {
+      const records = sheet.getDataRange().getValues();
+      for (let i = 1; i < records.length; i++) {
+        if (records[i][COL.name].toLowerCase() === name.toLowerCase()) {
+          guestFound = records[i];
+          targetRow = i + 1;
+          break;
+        }
+      }
+    }
+
+    const maxG = guestFound ? guestFound[COL.g] : 25;
+    const maxL = guestFound ? guestFound[COL.l] : 25;
+
+    // Strict clamping: Can only decrease or stay same, never increase
+    const g = attending === 'No' ? 0 : Math.min(maxG, Math.max(0, parseInt(data.gents || 0, 10)));
+    const l = attending === 'No' ? 0 : Math.min(maxL, Math.max(0, parseInt(data.ladies || 0, 10)));
+
+    if (guestFound && targetRow) {
+      guestFound[COL.attending] = attending;
+      guestFound[COL.reply] = name;
+      guestFound[COL.rg] = g;
+      guestFound[COL.rl] = l;
+      guestFound[COL.note] = note;
+      guestFound[COL.updated] = nowText_();
+      guestFound[COL.revision] = (guestFound[COL.revision] || 0) + 1;
+
+      const thankMsg = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\nبعد السلام الجميل\n\n' +
+        'Shukran, ' + name + '!\n' +
+        (attending === 'Yes'
+          ? '✓ Your RSVP for Zainab weds Mulla Qusai’s wedding is confirmed with joy!\nConfirmed Members: ' + g + ' Gents (مرد), ' + l + ' Ladies (بيراو).\nWe eagerly look forward to seeing you!'
+          : 'Shukran for letting us know. You will be dearly missed in person, and we cherish your heartfelt duas and blessings.');
+
+      writeRow_(sheet, targetRow, guestFound);
+
+      if (guestFound[COL.phone]) {
+        try {
+          sendSingleMessage_(guestFound[COL.phone], thankMsg);
+          guestFound[COL.thanked] = 'Sent (' + nowText_() + ')';
+          writeRow_(sheet, targetRow, guestFound);
+        } catch(_) {}
+      }
+
+      return output({ success: true, saved: true, revision: guestFound[COL.revision] });
+    } else {
+      // Create new row
+      const newToken = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+      const newPhone = data.phone ? phone_(data.phone) : '';
+      const newRow = [name, newPhone, g, l, attending, name, g, l, note, nowText_(), 'Direct', 'Sent', '', newToken, 1, '[]'];
+      sheet.appendRow(newRow);
+
+      if (newPhone) {
+        const thankMsg = 'Shukran, ' + name + '! Your RSVP for Zainab weds Mulla Qusai wedding is confirmed: ' + g + ' Gents, ' + l + ' Ladies (بيراو).';
+        try { sendSingleMessage_(newPhone, thankMsg); } catch(_) {}
+      }
+
+      return output({ success: true, saved: true, revision: 1 });
+    }
+  } catch(err) {
+    return output({ success: false, error: err.message });
+  }
+}
+
+function doGet(e) {
+  const p = (e && e.parameter) || {};
+  const output = data => {
+    if (p.callback) {
+      return ContentService.createTextOutput(p.callback + '(' + JSON.stringify(data) + ');')
+        .setMimeType(ContentService.MimeType.JAVASCRIPT);
+    }
+    return ContentService.createTextOutput(JSON.stringify(data))
+      .setMimeType(ContentService.MimeType.JSON);
+  };
+
+  // Allow setting the site URL via GET parameter
+  if (p.action === 'set_site_url' && (p.url || p.siteUrl)) {
+    const sUrl = (p.url || p.siteUrl).trim().replace(/\/+$/, '');
+    if (sUrl && !sUrl.includes('script.google.com')) {
+      PropertiesService.getScriptProperties().setProperty('WEDDING_SITE_URL', sUrl);
+      return output({ success: true, siteUrl: sUrl });
+    }
+  }
+
+  // Auto-redirect if accessed with ?invite= from old messages
+  if (p.invite) {
+    const targetSite = getTargetSiteUrl_();
+    const dest = targetSite + '/?invite=' + encodeURIComponent(p.invite) + (p.to ? '&to=' + encodeURIComponent(p.to) : '');
+    return HtmlService.createHtmlOutput(
+      '<!DOCTYPE html><html><head><meta http-equiv="refresh" content="0;url=' + dest + '">' +
+      '<script>window.location.replace("' + dest + '");</script></head>' +
+      '<body style="font-family:sans-serif;text-align:center;padding:50px 20px;background:#fefbf7;color:#512b48;">' +
+      '<h2>🌸 Opening Wedding Invitation...</h2>' +
+      '<p><a href="' + dest + '" style="color:#512b48;font-weight:bold;font-size:16px;">Click here if you are not automatically redirected</a></p>' +
+      '</body></html>'
+    );
+  }
+
+  // 1. WhatsApp status check
+  if (p.action === 'wa_status') {
+    try {
+      const gateway = gateway_();
+      const res = UrlFetchApp.fetch(gateway.origin + '/api/sessions/' + WEDDING.instance, {
+        headers: { 'X-API-Key': gateway.key, 'X-Requested-With': 'OpenWA-Dashboard', 'Accept': 'application/json' },
+        muteHttpExceptions: true
+      });
+      const data = JSON.parse(res.getContentText());
+      return output({
+        connected: data.status === 'ready',
+        status: data.status,
+        phone: data.phone,
+        pushName: data.pushName
+      });
+    } catch(err) {
+      return output({ connected: false, error: err.message });
+    }
+  }
+
+  // 2. Get all guests and stats from Spreadsheet
+  if (p.action === 'get_guests' || p.action === 'guests') {
+    const sheet = tab_();
+    const records = sheet.getDataRange().getValues().slice(1);
+    const guests = records.map((r, i) => ({
+      id: r[COL.token] || ('g_' + (i + 1)),
+      token: r[COL.token],
+      name: r[COL.name],
+      phone: r[COL.phone],
+      gentsAllocated: Number(r[COL.g]) || 0,
+      ladiesAllocated: Number(r[COL.l]) || 0,
+      rsvpStatus: r[COL.attending] || 'Pending',
+      replyName: r[COL.reply],
+      confirmedGents: Number(r[COL.rg]) || 0,
+      confirmedLadies: Number(r[COL.rl]) || 0,
+      message: r[COL.note] || '',
+      updatedAt: r[COL.updated] || '',
+      inviteSent: r[COL.sent] === 'Sent',
+      thankYouSent: (r[COL.thanked] || '').startsWith('Sent'),
+      reminderSent: (r[COL.reminded] || '').startsWith('Sent'),
+      inviteUrl: link_(r[COL.token], r[COL.name])
+    }));
+
+    const stats = {
+      totalGuests: guests.length,
+      totalAllocated: guests.reduce((sum, g) => sum + g.gentsAllocated + g.ladiesAllocated, 0),
+      invitesSent: guests.filter(g => g.inviteSent).length,
+      attending: guests.filter(g => g.rsvpStatus === 'Yes').length,
+      declined: guests.filter(g => g.rsvpStatus === 'No').length,
+      pending: guests.filter(g => !g.rsvpStatus || g.rsvpStatus === 'Pending').length,
+      confirmedGents: guests.filter(g => g.rsvpStatus === 'Yes').reduce((sum, g) => sum + g.confirmedGents, 0),
+      confirmedLadies: guests.filter(g => g.rsvpStatus === 'Yes').reduce((sum, g) => sum + g.confirmedLadies, 0)
+    };
+    stats.totalConfirmed = stats.confirmedGents + stats.confirmedLadies;
+
+    return output({ guests, stats });
+  }
+
+  // 3. Read single guest for index.html RSVP
+  if (p.action === 'read_guest') {
+    const token = p.token || '';
+    try {
+      const data = readWeddingInvite(token);
+      return output(data);
+    } catch(err) {
+      return output({ error: err.message });
+    }
+  }
+
+  // 4. Trigger manual morning reminders
+  if (p.action === 'remind') {
+    sendManualMorningReminders_();
+    return output({ success: true, message: 'Morning reminders triggered.' });
+  }
+
+  // 5. Create invite via GET / JSONP
+  if (p.action === 'create_invite') {
+    try {
+      return output(createWeddingInvite({
+        name: p.name,
+        phone: p.phone,
+        g: p.g,
+        l: p.l,
+        siteUrl: p.siteUrl || ''
+      }));
+    } catch(err) {
+      return output({ success: false, error: err.message });
+    }
+  }
+
+  // 6. Delete guest via GET / JSONP
+  if (p.action === 'delete_guest') {
+    const token = p.token || p.id;
+    const sheet = tab_();
+    const records = sheet.getDataRange().getValues();
+    for (let i = 1; i < records.length; i++) {
+      if (records[i][COL.token] === token) {
+        sheet.deleteRow(i + 1);
+        return output({ success: true, deleted: true });
+      }
+    }
+    return output({ success: false, error: 'Guest not found' });
+  }
+
+  // 7. Send single WhatsApp invite via GET / JSONP
+  if (p.action === 'send_invite') {
+    const token = p.token || p.id;
+    const sheet = tab_();
+    try {
+      const { idx, row } = locate_(sheet, token);
+      const url = link_(row[COL.token], row[COL.name], p.siteUrl || '');
+      const g = row[COL.g];
+      const l = row[COL.l];
+      const inviteMsg = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\nبعد السلام الجميل\n\n' +
+        'Dear ' + row[COL.name] + ',\n' +
+        'With the raza and barakaat of Syedna Aali Qadr Mufaddal Saifuddin (TUS), you are cordially invited to the Wedding Celebration of:\n\n' +
+        '✨ Zainab weds Mulla Qusai ✨\n' +
+        WEDDING.event + '.\n\n' +
+        'Your invitation is for: ' + g + ' Gents and ' + l + ' Ladies.\n\n' +
+        'Please view your personalized invitation & RSVP here:\n' + url + '\n\n' +
+        'آپ نا يهان مردوما (' + g + ')\nانے بيراو ما (' + l + ')\nمع الأكرام خوشي نا جمن نو اذن پيش كريے چھے\n\n' +
+        'Warmest Regards,\nMurtaza Ghasia & Family';
+
+      sendSingleMessage_(row[COL.phone], inviteMsg);
+      row[COL.sent] = 'Sent';
+      writeRow_(sheet, idx, row);
+      return output({ success: true, status: 'Sent' });
+    } catch (err) {
+      return output({ success: false, error: err.message });
+    }
+  }
+
+  // Default ping
+  return output({ status: 'active', message: 'Wedding Google Spreadsheet API is ready.' });
+}

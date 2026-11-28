@@ -1,0 +1,9 @@
+{
+  "name": "e-invite-wedding",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Wedding Invitation & WhatsApp RSVP Manager for Zainab weds Mulla Qusai",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

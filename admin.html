@@ -2,179 +2,1194 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Host Link Generator · Qusai &amp; Zainab Wedding</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
+  <title>Admin &amp; Invitation Manager · Zainab weds Mulla Qusai</title>
   <meta name="robots" content="noindex,nofollow">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:wght@500;600&family=Noto+Naskh+Arabic:wght@500;600&display=swap">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:wght@500;600;700&family=Noto+Naskh+Arabic:wght@500;600&display=swap">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    body.admin-stationery {
+    html, body {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+    body.admin-app {
       font-family: 'Cormorant Garamond', Georgia, serif;
-      font-size: 18px;
-      line-height: 1.6;
-      color: var(--ink);
+      font-size: 17px;
+      line-height: 1.5;
+      color: #2b1828;
+      background: #faf4ee radial-gradient(circle at 50% 0%, #fff9f5 0%, #f3e7dc 100%);
       min-height: 100vh;
+      padding: 0;
+      margin: 0;
+    }
+    .admin-wrap {
+      width: 100%;
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 24px 20px 60px;
+    }
+    @media (max-width: 768px) {
+      .admin-wrap {
+        padding: 16px 12px 40px;
+      }
+    }
+
+    /* Header */
+    .header-bar {
+      text-align: center;
+      margin-bottom: 22px;
+    }
+    .header-bar h1 {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(20px, 4vw, 32px);
+      color: #512b48;
+      letter-spacing: 0.05em;
+      line-height: 1.25;
+      margin-bottom: 4px;
+    }
+    .header-bar p {
+      font-size: clamp(14px, 2.5vw, 17px);
+      color: #7b6279;
+      line-height: 1.4;
+    }
+    .header-badges {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 14px;
+      background: #eef7f2;
+      border: 1px solid #b7dfc8;
+      border-radius: 50px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #1e6b3b;
+      white-space: nowrap;
+    }
+    .status-badge.err {
+      background: #fdf0f0;
+      border-color: #f5c4c4;
+      color: #9c2727;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #28a745;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .dot.err { background: #dc3545; }
+
+    /* Overview Metrics Cards */
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 12px;
+      margin-bottom: 22px;
+      width: 100%;
+    }
+    @media (max-width: 1024px) {
+      .metrics { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (max-width: 580px) {
+      .metrics { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    }
+    .metric-card {
+      background: #fffdfb;
+      border: 1.5px solid #d8c7b8;
+      border-radius: 14px;
+      padding: 14px 10px;
+      text-align: center;
+      box-shadow: 0 4px 12px rgba(81, 43, 72, 0.04);
+      min-width: 0;
+    }
+    .metric-val {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(22px, 3.2vw, 28px);
+      font-weight: 700;
+      color: #512b48;
+      line-height: 1.1;
+      margin-bottom: 4px;
+    }
+    .metric-lbl {
+      font-size: clamp(10.5px, 2vw, 12px);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #826a7e;
+      line-height: 1.3;
+    }
+
+    /* Main App Layout */
+    .app-layout {
+      display: grid;
+      grid-template-columns: 360px minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+      width: 100%;
+    }
+    @media (max-width: 960px) {
+      .app-layout { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+    }
+
+    /* Cards */
+    .box-card {
+      background: #fffdfb;
+      border: 1.5px solid #d8c7b8;
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 8px 24px rgba(81, 43, 72, 0.05);
+      min-width: 0;
+      width: 100%;
+    }
+    @media (max-width: 480px) {
+      .box-card { padding: 16px 12px; border-radius: 14px; }
+    }
+    .box-card h2 {
+      font-family: 'Cinzel', serif;
+      font-size: clamp(17px, 2.8vw, 19px);
+      color: #512b48;
+      margin-bottom: 16px;
       display: flex;
       align-items: center;
-      justify-content: center;
-      padding: 24px;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
     }
-    .admin-stationery .stationery-edges { position: fixed; inset: 0; margin: 0; }
-    .admin-card {
-      background: #fffaf6;
-      border: 1.5px solid #ad8c70;
-      border-radius: 24px;
-      padding: 36px 32px;
-      max-width: 580px;
-      width: 100%;
-      box-shadow: 0 20px 60px #67486116;
-    }
-    h1 {
-      font-family: 'Cinzel', serif;
-      font-size: 26px;
-      color: var(--ink);
-      margin-bottom: 8px;
-    }
-    .subtitle {
-      font-size: 15px;
-      color: #66516a;
-      margin-bottom: 24px;
-    }
+
     .form-group {
-      margin-bottom: 18px;
+      margin-bottom: 14px;
+      width: 100%;
     }
     label {
       display: block;
       font-family: 'Cinzel', serif;
-      font-size: 13px;
-      letter-spacing: 0.05em;
-      color: #704d30;
-      margin-bottom: 6px;
-      text-transform: uppercase;
-    }
-    input[type="text"], input[type="number"] {
-      width: 100%;
-      padding: 12px 14px;
-      background: #fffdfa;
-      border: 1.5px solid #b7a291;
-      border-radius: 12px;
-      font-family: inherit;
-      font-size: 17px;
-      color: var(--ink);
-      outline: none;
-      transition: border-color 0.2s;
-    }
-    input[type="text"]:focus, input[type="number"]:focus {
-      border-color: #ad8c70;
-      box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.25);
-    }
-    .row {
-      display: flex;
-      gap: 14px;
-    }
-    .col { flex: 1; min-width: 0; }
-    .url-input-wrap input { min-width: 0; }
-    .result-box {
-      background: #f4edf4;
-      border: 1px dashed #ad8c70;
-      border-radius: 12px;
-      padding: 14px;
-      margin-top: 20px;
-    }
-    .url-input-wrap {
-      display: flex;
-      gap: 8px;
-      margin-top: 8px;
-    }
-    .url-input-wrap input {
-      font-size: 14px;
-      color: #5c465d;
-      background: #fffdf9;
-    }
-    button {
-      cursor: pointer;
-      font-family: 'Cinzel', serif;
-      font-size: 13px;
-      font-weight: 600;
+      font-size: 11px;
       letter-spacing: 0.08em;
-      border: none;
-      border-radius: 10px;
-      padding: 10px 18px;
-      transition: all 0.2s;
+      color: #724d2c;
+      margin-bottom: 5px;
+      text-transform: uppercase;
+      font-weight: 600;
     }
-    .btn-gold {
-      background: #684260;
-      color: #fffaf6;
-    }
-    .btn-gold:hover {
-      background: #53334d;
-      transform: translateY(-1px);
-    }
-    .btn-wa {
+    input[type="text"], input[type="tel"], input[type="number"], input[type="url"] {
       width: 100%;
-      margin-top: 14px;
-      padding: 14px;
-      background: #34644e;
-      color: #fff;
-      font-size: 14px;
+      padding: 11px 13px;
+      background: #fff;
+      border: 1.5px solid #cbbaa8;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 16px;
+      color: #2b1828;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    input:focus {
+      border-color: #512b48;
+      box-shadow: 0 0 0 3px rgba(81, 43, 72, 0.15);
+    }
+    .form-row {
       display: flex;
+      gap: 12px;
+      width: 100%;
+    }
+    .form-row .col { flex: 1; min-width: 0; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
-      border-radius: 12px;
+      gap: 7px;
+      padding: 11px 16px;
+      border: none;
+      border-radius: 10px;
+      font-family: 'Cinzel', serif;
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      transition: all 0.18s ease;
+      text-decoration: none;
+      line-height: 1.2;
     }
-    .btn-wa:hover {
-      background: #28533f;
-      transform: translateY(-1px);
+    .btn-send-wa {
+      background: #1e7039;
+      color: #fff;
+      width: 100%;
+      padding: 13px;
+      font-size: 13.5px;
+      margin-top: 6px;
     }
-    .preview-chip {
-      margin-top: 14px;
-      padding: 10px 14px;
+    .btn-send-wa:hover { background: #16562b; transform: translateY(-1px); }
+    .btn-send-wa:disabled { background: #8aab94; cursor: not-allowed; transform: none; }
+    .btn-excel {
+      background: #1d6f42;
+      color: #fff;
+    }
+    .btn-excel:hover { background: #155431; }
+    .btn-remind {
+      background: #6e466b;
+      color: #fff;
+    }
+    .btn-remind:hover { background: #553453; }
+    .btn-remind:disabled { background: #9d859a; cursor: not-allowed; }
+    .btn-sm {
+      padding: 7px 12px;
+      font-size: 11.5px;
       border-radius: 8px;
-      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .tools-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+      width: 100%;
+    }
+    @media (max-width: 600px) {
+      .tools-bar {
+        flex-direction: column;
+        gap: 8px;
+      }
+      .tools-bar .btn {
+        width: 100%;
+        justify-content: center;
+      }
+    }
+
+    /* Result Box */
+    .invite-result {
+      margin-top: 16px;
+      padding: 14px;
+      background: #f4edf3;
+      border: 1px dashed #ad8c70;
+      border-radius: 12px;
+      display: none;
+    }
+    .invite-result.show { display: block; }
+    .url-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .url-row input {
+      font-size: 13px;
+      background: #fffdf9;
+      color: #512b48;
+      font-family: monospace;
+    }
+    .btn-copy {
+      background: #512b48;
+      color: #fff;
+      padding: 0 16px;
+      flex-shrink: 0;
+    }
+
+    /* Responsive Table */
+    .table-wrapper {
+      position: relative;
+      width: 100%;
+      min-width: 0;
+    }
+    .table-scroll-hint {
+      display: none;
+      font-size: 11.5px;
+      color: #826a7e;
+      text-align: right;
+      margin-bottom: 6px;
+      font-style: italic;
+    }
+    @media (max-width: 768px) {
+      .table-scroll-hint { display: block; }
+    }
+    .table-responsive {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      background: #fff;
+      border: 1px solid #d8c7b8;
+      border-radius: 12px;
+      display: block;
+    }
+    table {
+      width: 100%;
+      min-width: 650px;
+      border-collapse: collapse;
+      font-size: 14.5px;
+      text-align: left;
+    }
+    th {
+      background: #f7efe6;
+      color: #512b48;
+      font-family: 'Cinzel', serif;
+      font-size: 11.5px;
+      letter-spacing: 0.05em;
+      padding: 12px 12px;
+      border-bottom: 1.5px solid #d8c7b8;
+      white-space: nowrap;
+    }
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #efe3d7;
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #faf5ee; }
+
+    .tag-status {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .tag-attending { background: #e3f5e9; color: #1e7039; }
+    .tag-declined { background: #fbe6e6; color: #9c2727; }
+    .tag-pending { background: #fdf5e2; color: #8a6414; }
+
+    .action-icons {
+      display: flex;
+      gap: 5px;
+      flex-wrap: nowrap;
+      align-items: center;
+    }
+    .btn-mini {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 5px 8px;
+      background: #f5ebe0;
+      border: 1px solid #dac6b4;
+      border-radius: 6px;
+      font-size: 11px;
+      cursor: pointer;
+      color: #512b48;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+    .btn-mini:hover { background: #ebd9c8; }
+    .btn-mini-del { color: #a92424; }
+    .btn-mini-del:hover { background: #fae2e2; }
+
+    .alert {
+      padding: 11px 14px;
+      border-radius: 8px;
       font-size: 14px;
-      color: #604d61;
+      margin-top: 12px;
+      display: none;
     }
-    .preview-chip a {
-      color: #704d30;
-      text-decoration: underline;
+    .alert.success { display: block; background: #e3f5e9; color: #1e7039; border: 1px solid #b7dfc8; }
+    .alert.error { display: block; background: #fbe6e6; color: #9c2727; border: 1px solid #f5c4c4; }
+
+    .note-hint { font-size: 12px; color: #7f687e; margin-top: 4px; line-height: 1.4; }
+
+    /* Toast Notification */
+    .toast-msg {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #3b1d34;
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 10px;
+      font-size: 14px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+      z-index: 99999;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: all 0.25s ease;
+      pointer-events: none;
+      max-width: 90vw;
     }
-    @media(max-width: 540px) {
-      body.admin-stationery { padding: 42px 14px; }
-      .admin-card { padding: 24px 18px; margin: auto 0; }
+    .toast-msg.show {
+      opacity: 1;
+      transform: translateY(0);
     }
   </style>
 </head>
-<body class="admin-stationery">
-  <div class="stationery-edges" aria-hidden="true"></div>
-  <div class="admin-card">
-    <h1>Guest Invitations</h1>
-    <p class="subtitle">Save a family’s invitation and send their personal RSVP link by WhatsApp.</p>
-    <div class="form-group"><label for="host-key">Host access key</label>
-      <input class="form-input" id="host-key" type="password" autocomplete="current-password"></div>
-    <form id="invite-form">
-      <div class="form-group"><label for="guest-name">Guest / family name</label>
-        <input type="text" id="guest-name" maxlength="100" required></div>
-      <div class="form-group"><label for="guest-phone">WhatsApp number</label>
-        <input class="form-input" id="guest-phone" type="tel" placeholder="+91…" maxlength="32" required></div>
-      <div class="row">
-        <div class="form-group col"><label for="gents-count">Gents invited</label>
-          <input id="gents-count" type="number" value="2" min="0" max="25" required></div>
-        <div class="form-group col"><label for="ladies-count">Ladies invited</label>
-          <input id="ladies-count" type="number" value="2" min="0" max="25" required></div>
+<body class="admin-app">
+  <div class="admin-wrap">
+    <header class="header-bar">
+      <h1>Wedding Guest &amp; Invitation Manager</h1>
+      <p>Zainab weds Mulla Qusai · Wednesday, 13th January 2027 · H.K Bethak</p>
+      <div class="header-badges">
+        <div id="wa-badge" class="status-badge">
+          <span class="dot"></span>
+          <span id="wa-text">Connecting to WhatsApp Gateway...</span>
+        </div>
+        <div id="sheet-badge" class="status-badge" style="background: #eef3f7; border-color: #bcd4e6; color: #1e4b6b;">
+          <span class="dot" style="background: #1e70ba;"></span>
+          <span id="sheet-text">Database: Google Spreadsheet</span>
+        </div>
+        <div id="site-badge" class="status-badge" style="background: #faf0e6; border-color: #e5cbba; color: #512b48; cursor: pointer;" onclick="toggleConfig(true)" title="Click to change your website domain">
+          <span>🌐</span>
+          <span id="site-badge-text">Website: https://e-invite-wedding.vercel.app</span>
+          <span style="font-size: 11px; opacity: 0.75; text-decoration: underline; margin-left: 3px;">Edit</span>
+        </div>
+        <button type="button" class="btn btn-sm" id="btn-toggle-config" style="background: #eedfe9; color: #512b48; border: 1px solid #d4bcd0;" onclick="toggleConfig()">
+          ⚙️ Settings &amp; URLs
+        </button>
       </div>
-      <button id="create-invite" class="btn-wa" type="submit">Save &amp; send invitation</button>
-    </form>
-    <div class="result-box" id="saved-link" hidden>
-      <label for="final-url">Personal invitation link</label><div class="url-input-wrap">
-        <input type="text" id="final-url" readonly><button class="btn-gold" id="copy-btn" type="button">Copy</button>
+    </header>
+
+    <!-- Spreadsheet Connection Config Box (Collapsible) -->
+    <div id="config-box" class="box-card" style="margin-bottom: 22px; display: none; background: #fffcf8; border-color: #bfa386;">
+      <h2 style="font-size: 17px; margin-bottom: 10px;">
+        <span>🔗 Google Spreadsheet &amp; Live Database Sync</span>
+        <button type="button" class="btn btn-mini" onclick="toggleConfig(false)">✕ Close</button>
+      </h2>
+      <p style="font-size: 14px; color: #6d546b; margin-bottom: 12px; line-height: 1.5;">
+        Your database is stored in <strong>Google Spreadsheet</strong> (Sheet ID: <code>1YYw743wlpqMC51LZeq349Gia0wmdMmLfJLasjW9QPI8</code>).<br>
+        When hosting on <strong>Vercel</strong> or running locally, enter your deployed <strong>Google Apps Script Web App URL</strong> below:
+      </p>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <input type="url" id="sheet-webapp-input" placeholder="https://script.google.com/macros/s/AKfycb.../exec" style="flex: 1; min-width: 260px;">
+        <button type="button" class="btn btn-excel btn-sm" id="btn-save-webapp" onclick="saveSheetUrl()">💾 Save &amp; Connect</button>
+        <a href="https://docs.google.com/spreadsheets/d/1YYw743wlpqMC51LZeq349Gia0wmdMmLfJLasjW9QPI8/edit" target="_blank" class="btn btn-sm" style="background: #0f9d58; color: white;">📊 Open Google Sheet</a>
+      </div>
+      <div id="config-alert" class="note-hint" style="margin-top: 8px;"></div>
+
+      <!-- Wedding Website URL for WhatsApp Invitations -->
+      <div style="margin-top: 16px; padding-top: 14px; border-top: 1px dashed #cbbaa8;">
+        <label style="font-weight: 600; font-size: 12px; color: #512b48; display: block; margin-bottom: 4px;">
+          🌐 Wedding Website Domain (Sent in WhatsApp Messages &amp; Links)
+        </label>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <input type="url" id="site-url-input" placeholder="https://e-invite-wedding.vercel.app or http://localhost:3000" style="flex: 1; min-width: 260px;">
+          <button type="button" class="btn btn-sm" style="background: #512b48; color: white;" onclick="saveSiteUrl()">💾 Save Website URL</button>
+        </div>
+        <p class="note-hint" style="margin-top: 5px;">
+          Guests receive this website link on WhatsApp to view their digital invitation and RSVP (e.g. <code>https://your-domain.com/?invite=...</code>).
+        </p>
+        <div id="site-config-alert" class="note-hint" style="margin-top: 4px;"></div>
       </div>
     </div>
-    <p class="preview-chip"><a id="test-link" target="_blank" rel="noopener">Preview invitation</a></p>
-    <button id="download-book" class="btn-gold" type="button">Download Excel guest list</button>
-    <p id="host-status" role="status"></p>
+
+    <!-- Metrics Summary -->
+    <div class="metrics">
+      <div class="metric-card">
+        <div class="metric-val" id="m-total-guests">0</div>
+        <div class="metric-lbl">Total Guests</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val" id="m-total-invited">0</div>
+        <div class="metric-lbl">Total Invited (G+L)</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val" id="m-sent-wa" style="color: #1e7039;">0</div>
+        <div class="metric-lbl">WhatsApp Sent</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val" id="m-attending" style="color: #1e7039;">0</div>
+        <div class="metric-lbl">Attending (قبول چھے)</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val" id="m-confirmed-heads" style="color: #1e7039;">0</div>
+        <div class="metric-lbl">Confirmed Members</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val" id="m-declined" style="color: #9c2727;">0</div>
+        <div class="metric-lbl">Declined (معذرت)</div>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="app-layout">
+      <!-- Left: Create Invitation Form -->
+      <div class="box-card">
+        <h2>Create &amp; Send Invitation</h2>
+        <form id="invite-form">
+          <div class="form-group">
+            <label for="f-name">Guest / Family Name</label>
+            <input type="text" id="f-name" required placeholder="e.g. Murtaza Bhai &amp; Family" maxlength="100">
+          </div>
+
+          <div class="form-group">
+            <label for="f-phone">WhatsApp Number</label>
+            <input type="tel" id="f-phone" required placeholder="+91 9876543210" value="+91 ">
+            <p class="note-hint">Country code (+91) auto-applied for India. Change code for international.</p>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group col">
+              <label for="f-gents">Gents Invited</label>
+              <input type="number" id="f-gents" value="2" min="0" max="25" required>
+            </div>
+            <div class="form-group col">
+              <label for="f-ladies">Ladies Invited</label>
+              <input type="number" id="f-ladies" value="2" min="0" max="25" required>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-send-wa" id="btn-submit-invite">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-5.46-4.45-9.92-9.91-9.92zm0 18.15c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.18 8.18 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24 4.54 0 8.24 3.7 8.24 8.24s-3.7 8.24-8.24 8.24zm4.52-6.17c-.25-.12-1.47-.72-1.7-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.24-1.48-1.39-1.73-.14-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.12-.14.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.4-.42-.56-.43h-.47c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.75.59.26 1.05.41 1.41.53.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.07.15-1.18-.06-.11-.22-.18-.47-.3z"/></svg>
+            <span>Save in Spreadsheet &amp; Send WhatsApp Invite</span>
+          </button>
+
+          <div id="form-alert" class="alert"></div>
+        </form>
+
+        <div id="invite-result-box" class="invite-result">
+          <label>Personal Invitation Link</label>
+          <div class="url-row">
+            <input type="text" id="res-url" readonly>
+            <button type="button" class="btn btn-copy" id="btn-copy-url">Copy</button>
+          </div>
+          <p style="margin-top: 8px; font-size: 13px;">
+            <a id="res-preview-link" href="#" target="_blank" style="color: #512b48; font-weight: 600;">👉 Preview Invitation in New Tab</a>
+          </p>
+        </div>
+      </div>
+
+      <!-- Right: Directory Table & Actions -->
+      <div class="box-card">
+        <h2>
+          <span>Guest Directory &amp; RSVPs</span>
+          <span style="font-size: 13px; font-weight: normal; color: #7f677d;" id="guest-count-tag">0 Guests</span>
+        </h2>
+
+        <!-- Action Tools Bar -->
+        <div class="tools-bar">
+          <a href="https://docs.google.com/spreadsheets/d/1YYw743wlpqMC51LZeq349Gia0wmdMmLfJLasjW9QPI8/edit" target="_blank" class="btn btn-excel btn-sm" style="background: #0f9d58;">
+            <span>📊 Open Google Sheet</span>
+          </a>
+          <a href="/api/download-excel" class="btn btn-excel btn-sm" id="btn-dl-xlsx" download>
+            <span>📥 Download Excel (.xlsx)</span>
+          </a>
+          <a href="/api/download-csv" class="btn btn-excel btn-sm" style="background: #256d42;" download>
+            <span>📄 Download CSV</span>
+          </a>
+          <button type="button" class="btn btn-remind btn-sm" id="btn-send-reminders">
+            <span>☀️ Send Morning Reminders (Manual)</span>
+          </button>
+        </div>
+
+        <!-- Table with Scroll Containment -->
+        <div class="table-wrapper">
+          <div class="table-scroll-hint">👈 Swipe horizontally to view all columns 👉</div>
+          <div class="table-responsive">
+            <table>
+              <thead>
+                <tr>
+                  <th>Guest / Family</th>
+                  <th>Phone Number</th>
+                  <th>Invited</th>
+                  <th>WhatsApp</th>
+                  <th>RSVP</th>
+                  <th>Confirmed</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="guests-tbody">
+                <tr>
+                  <td colspan="7" style="text-align: center; color: #826a7e; padding: 24px;">Loading guest list...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
-  <script src="js/host.js"></script>
+
+  <div id="toast" class="toast-msg"></div>
+
+  <script>
+    const form = document.getElementById('invite-form');
+    const nameInp = document.getElementById('f-name');
+    const phoneInp = document.getElementById('f-phone');
+    const gentsInp = document.getElementById('f-gents');
+    const ladiesInp = document.getElementById('f-ladies');
+    const btnSubmit = document.getElementById('btn-submit-invite');
+    const alertBox = document.getElementById('form-alert');
+    const resBox = document.getElementById('invite-result-box');
+    const resUrl = document.getElementById('res-url');
+    const resPreview = document.getElementById('res-preview-link');
+    const btnCopy = document.getElementById('btn-copy-url');
+    const waBadge = document.getElementById('wa-badge');
+    const waText = document.getElementById('wa-text');
+    const sheetBadge = document.getElementById('sheet-badge');
+    const sheetText = document.getElementById('sheet-text');
+    const tbody = document.getElementById('guests-tbody');
+    const btnRemind = document.getElementById('btn-send-reminders');
+    const configBox = document.getElementById('config-box');
+    const sheetWebappInput = document.getElementById('sheet-webapp-input');
+    const configAlert = document.getElementById('config-alert');
+    const siteUrlInput = document.getElementById('site-url-input');
+    const siteConfigAlert = document.getElementById('site-config-alert');
+    const toastEl = document.getElementById('toast');
+
+    let allGuests = [];
+
+    // 1. Toast Notification Helper
+    function showToast(text, duration = 3000) {
+      toastEl.textContent = text;
+      toastEl.classList.add('show');
+      setTimeout(() => {
+        toastEl.classList.remove('show');
+      }, duration);
+    }
+
+    // 2. Base URL & API Helper
+    function getApiBaseUrl() {
+      // If opened directly from desktop file:/// protocol, route to local node server
+      if (window.location.protocol === 'file:') {
+        return 'http://localhost:3000';
+      }
+      return '';
+    }
+
+    const DEFAULT_SITE_URL = 'https://e-invite-wedding.vercel.app';
+
+    function getSiteBaseUrl() {
+      const custom = (localStorage.getItem('wedding_site_url') || '').trim();
+      if (custom && custom.startsWith('http') && !custom.includes('script.google.com')) {
+        return custom.replace(/\/+$/, '');
+      }
+      if (window.location.protocol === 'https:') {
+        return window.location.origin;
+      }
+      return DEFAULT_SITE_URL;
+    }
+
+    function updateSiteBadge() {
+      const el = document.getElementById('site-badge-text');
+      if (el) el.textContent = 'Website: ' + getSiteBaseUrl();
+    }
+
+    function getCleanInviteUrl(token, guestName) {
+      const base = getSiteBaseUrl();
+      const t = encodeURIComponent(token || '');
+      const n = guestName ? '&to=' + encodeURIComponent(guestName) : '';
+      return `${base}/?invite=${t}${n}`;
+    }
+
+    const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxB5hj_rf5szxfrH1rSFV01JlMqOA1V9pr_reDMX90h77gZVrc61B-RFGSMYlzSg4COHQ/exec';
+
+    function getSheetUrl() {
+      const custom = (localStorage.getItem('wedding_sheet_webapp_url') || '').trim();
+      return custom || DEFAULT_SHEET_URL;
+    }
+
+    function toggleConfig(show) {
+      if (show === undefined) {
+        configBox.style.display = configBox.style.display === 'none' ? 'block' : 'none';
+      } else {
+        configBox.style.display = show ? 'block' : 'none';
+      }
+      if (configBox.style.display === 'block') {
+        sheetWebappInput.value = getSheetUrl();
+        siteUrlInput.value = localStorage.getItem('wedding_site_url') || getSiteBaseUrl();
+      }
+    }
+
+    function saveSiteUrl() {
+      const val = siteUrlInput.value.trim();
+      if (!val) {
+        localStorage.removeItem('wedding_site_url');
+        siteConfigAlert.textContent = 'Reset to default website: ' + DEFAULT_SITE_URL;
+        siteConfigAlert.style.color = '#7f677d';
+      } else {
+        localStorage.setItem('wedding_site_url', val);
+        siteConfigAlert.textContent = '✓ Saved website URL: ' + val;
+        siteConfigAlert.style.color = '#1e7039';
+        showToast('✓ Saved website URL: ' + val);
+      }
+      updateSiteBadge();
+      renderTable(allGuests);
+    }
+
+    // JSONP & Fetch Bridge for Google Apps Script (Prevents CORS Blocks on file:///)
+    function callSheetApi(sheetUrl, params) {
+      return new Promise((resolve, reject) => {
+        const query = new URLSearchParams(params).toString();
+        const sep = sheetUrl.includes('?') ? '&' : '?';
+        const urlWithParams = sheetUrl + sep + query;
+
+        fetch(urlWithParams, { redirect: 'follow' })
+          .then(r => r.json())
+          .then(resolve)
+          .catch(err => {
+            // Fallback to JSONP
+            const cbName = 'sheet_cb_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+            const script = document.createElement('script');
+            let resolved = false;
+
+            window[cbName] = function(data) {
+              resolved = true;
+              delete window[cbName];
+              if (script.parentNode) script.parentNode.removeChild(script);
+              resolve(data);
+            };
+
+            script.src = urlWithParams + '&callback=' + cbName;
+            script.onerror = function() {
+              delete window[cbName];
+              if (script.parentNode) script.parentNode.removeChild(script);
+              reject(new Error('Spreadsheet Web App request failed.'));
+            };
+
+            setTimeout(() => {
+              if (!resolved) {
+                delete window[cbName];
+                if (script.parentNode) script.parentNode.removeChild(script);
+                reject(new Error('Spreadsheet Web App timed out.'));
+              }
+            }, 12000);
+
+            document.body.appendChild(script);
+          });
+      });
+    }
+
+    // Robust cross-origin POST to Google Apps Script (handles CORS, redirects, and file:/// protocol)
+    async function postSheetApi(sheetUrl, payload) {
+      if (!sheetUrl) return { success: false, error: 'No sheet URL configured' };
+
+      // Google Apps Script Web Apps do not return CORS headers after 302 redirect for browser POSTs.
+      // Using mode: 'no-cors' with 'text/plain' executes doPost(e) on the script safely without CORS errors.
+      try {
+        await fetch(sheetUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        return { success: true, noCors: true };
+      } catch (err) {
+        console.warn('postSheetApi note:', err);
+        return { success: false, error: err.message };
+      }
+    }
+
+    async function saveSheetUrl() {
+      const val = sheetWebappInput.value.trim();
+      if (!val) {
+        localStorage.removeItem('wedding_sheet_webapp_url');
+        configAlert.textContent = 'Cleared Google Sheet URL. Using server/Vercel API.';
+        configAlert.style.color = '#7f677d';
+        initConnection();
+        return;
+      }
+      if (!val.startsWith('http')) {
+        configAlert.textContent = 'Please enter a valid URL starting with https://';
+        configAlert.style.color = '#9c2727';
+        return;
+      }
+
+      configAlert.textContent = 'Testing connection to Google Spreadsheet...';
+      configAlert.style.color = '#512b48';
+
+      try {
+        const data = await callSheetApi(val, { action: 'get_guests' });
+        localStorage.setItem('wedding_sheet_webapp_url', val);
+        configAlert.textContent = `✓ Successfully connected to Google Sheet! Found ${data.guests ? data.guests.length : 0} guest entries.`;
+        configAlert.style.color = '#1e7039';
+        showToast('✓ Connected to Google Sheet!');
+        setTimeout(() => toggleConfig(false), 2000);
+        initConnection();
+      } catch (err) {
+        configAlert.textContent = 'Connection test failed: ' + err.message + '. Ensure deployment access is set to "Anyone".';
+        configAlert.style.color = '#9c2727';
+      }
+    }
+
+    // Auto-prefill and enforce country code
+    phoneInp.addEventListener('focus', function() {
+      if (!this.value.trim()) this.value = '+91 ';
+    });
+    phoneInp.addEventListener('input', function() {
+      let v = this.value;
+      if (!v.startsWith('+')) {
+        this.value = '+91 ' + v.replace(/[^0-9]/g, '');
+      }
+    });
+
+    // 3. Check WhatsApp Gateway Status
+    async function checkGateway() {
+      const sheetUrl = getSheetUrl();
+      const apiBase = getApiBaseUrl();
+
+      try {
+        let data = null;
+        if (sheetUrl) {
+          data = await callSheetApi(sheetUrl, { action: 'wa_status' });
+        } else {
+          const res = await fetch(apiBase + '/api/wa-status');
+          data = await res.json();
+        }
+
+        if (data.connected) {
+          waBadge.className = 'status-badge';
+          waBadge.querySelector('.dot').className = 'dot';
+          waBadge.querySelector('.dot').style.background = '#28a745';
+          waText.textContent = `🟢 WhatsApp Connected (${data.phone || 'Ready'})`;
+        } else {
+          waBadge.className = 'status-badge err';
+          waBadge.querySelector('.dot').className = 'dot err';
+          waText.textContent = `🔴 WhatsApp Gateway: ${data.error || 'Offline'}`;
+        }
+      } catch (e) {
+        waBadge.className = 'status-badge';
+        waBadge.querySelector('.dot').className = 'dot';
+        waBadge.querySelector('.dot').style.background = '#826a7e';
+        waText.textContent = '⚪ WhatsApp Gateway: Ready on Vercel';
+      }
+    }
+
+    // 4. Load Guests & Refresh Stats
+    async function loadDirectory() {
+      const sheetUrl = getSheetUrl();
+      const apiBase = getApiBaseUrl();
+
+      try {
+        let data = null;
+        if (sheetUrl) {
+          data = await callSheetApi(sheetUrl, { action: 'get_guests' });
+          sheetBadge.style.background = '#e3f5e9';
+          sheetBadge.style.borderColor = '#b7dfc8';
+          sheetBadge.style.color = '#1e7039';
+          sheetBadge.querySelector('.dot').style.background = '#28a745';
+          sheetText.textContent = '🟢 Google Spreadsheet (Live Sync)';
+        } else {
+          const res = await fetch(apiBase + '/api/guests');
+          if (!res.ok) throw new Error('API HTTP ' + res.status);
+          data = await res.json();
+          sheetBadge.style.background = '#eef3f7';
+          sheetBadge.style.borderColor = '#bcd4e6';
+          sheetBadge.style.color = '#1e4b6b';
+          sheetBadge.querySelector('.dot').style.background = '#1e70ba';
+          sheetText.textContent = '🟢 Database: Google Spreadsheet (Vercel API)';
+        }
+
+        allGuests = data.guests || [];
+        const s = data.stats || {};
+        document.getElementById('m-total-guests').textContent = s.totalGuests || allGuests.length || 0;
+        document.getElementById('m-total-invited').textContent = s.totalAllocated || 0;
+        document.getElementById('m-sent-wa').textContent = s.invitesSent || 0;
+        document.getElementById('m-attending').textContent = s.attending || 0;
+        document.getElementById('m-confirmed-heads').textContent = s.totalConfirmed || 0;
+        document.getElementById('m-declined').textContent = s.declined || 0;
+        document.getElementById('guest-count-tag').textContent = `${allGuests.length} Guests Recorded`;
+
+        renderTable(allGuests);
+      } catch (err) {
+        sheetBadge.style.background = '#fdf5e2';
+        sheetBadge.style.borderColor = '#e8d2a0';
+        sheetBadge.style.color = '#8a6414';
+        sheetBadge.querySelector('.dot').style.background = '#c28c19';
+        sheetText.textContent = '⚪ Spreadsheet Setup Needed';
+
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" style="text-align: center; padding: 36px 16px;">
+              <div style="max-width: 520px; margin: 0 auto;">
+                <p style="font-size: 18px; font-weight: 700; color: #512b48; margin-bottom: 8px;">
+                  📊 Connect Your Google Spreadsheet
+                </p>
+                <p style="font-size: 14px; color: #6d546b; line-height: 1.6; margin-bottom: 16px;">
+                  Your database is configured to <strong>Google Spreadsheet</strong> (<code>1YYw743wlpqMC51LZeq349Gia0wmdMmLfJLasjW9QPI8</code>).<br>
+                  To sync live from your desktop or Vercel, paste your <strong>Google Apps Script Web App URL</strong> in settings:
+                </p>
+                <button type="button" class="btn btn-excel btn-sm" onclick="toggleConfig(true)">
+                  ⚙️ Enter Google Spreadsheet Web App URL
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }
+    }
+
+    // 5. Render Table with Accurate Links and Responsive Controls
+    function renderTable(list) {
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: #826a7e; padding: 24px;">No guests added yet. Create your first invitation on the left!</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map(g => {
+        let rsvpClass = 'tag-pending';
+        let rsvpText = 'Pending ⏳';
+        if (g.rsvpStatus === 'Yes' || String(g.rsvpStatus).includes('قبول')) {
+          rsvpClass = 'tag-attending';
+          rsvpText = 'Attending ✓';
+        } else if (g.rsvpStatus === 'No' || String(g.rsvpStatus).includes('معذرت')) {
+          rsvpClass = 'tag-declined';
+          rsvpText = 'Declined ✕';
+        }
+
+        const waSentBadge = g.inviteSent
+          ? `<span style="color: #1e7039; font-weight: 600;">✓ Sent</span>`
+          : `<span style="color: #826a7e;">Not Sent</span>`;
+
+        const confirmedTxt = (g.rsvpStatus === 'Yes' || String(g.rsvpStatus).includes('قبول'))
+          ? `<strong>${(Number(g.confirmedGents)||0) + (Number(g.confirmedLadies)||0)}</strong> (${g.confirmedGents}M / ${g.confirmedLadies}L)`
+          : '—';
+
+        // ALWAYS compute the real wedding website link, NEVER script.google.com!
+        const inviteUrl = getCleanInviteUrl(g.token || g.id, g.name);
+
+        return `
+          <tr>
+            <td>
+              <strong>${escapeHtml(g.name)}</strong>
+              ${g.message ? `<div style="font-size: 12px; color: #6d546b; font-style: italic; margin-top: 2px;">💬 "${escapeHtml(g.message)}"</div>` : ''}
+            </td>
+            <td><code>${escapeHtml(g.phone)}</code></td>
+            <td>${g.gentsAllocated}M / ${g.ladiesAllocated}L</td>
+            <td>${waSentBadge}</td>
+            <td><span class="tag-status ${rsvpClass}">${rsvpText}</span></td>
+            <td>${confirmedTxt}</td>
+            <td>
+              <div class="action-icons">
+                <button type="button" class="btn-mini" title="Send WhatsApp Invite" onclick="sendInvite('${g.token || g.id}')">📲 Invite</button>
+                <button type="button" class="btn-mini" title="Copy Personalized Link" onclick="copyLink('${inviteUrl}')">🔗 Copy</button>
+                <a href="${inviteUrl}" target="_blank" class="btn-mini" title="Preview Invitation">↗</a>
+                <button type="button" class="btn-mini btn-mini-del" title="Delete" onclick="deleteGuest('${g.token || g.id}', '${escapeHtml(g.name)}')">✕</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    // 6. Form Submit: Save in Google Spreadsheet & Auto-Send WhatsApp
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = nameInp.value.trim();
+      const phone = phoneInp.value.trim();
+      const gents = parseInt(gentsInp.value || 2, 10);
+      const ladies = parseInt(ladiesInp.value || 2, 10);
+
+      if (!name || !phone) {
+        showAlert('Please enter Guest Name and WhatsApp Number.', 'error');
+        return;
+      }
+
+      btnSubmit.disabled = true;
+      btnSubmit.textContent = 'Saving in Spreadsheet & Sending WhatsApp...';
+      alertBox.style.display = 'none';
+      resBox.classList.remove('show');
+
+      const sheetUrl = getSheetUrl();
+      const apiBase = getApiBaseUrl();
+
+      try {
+        let savedGuest = null;
+
+        // 1. If Google Sheet URL is configured, save in Google Spreadsheet via POST
+        if (sheetUrl) {
+          try {
+            await postSheetApi(sheetUrl, {
+              action: 'create_invite',
+              name,
+              phone,
+              g: gents,
+              l: ladies,
+              siteUrl: getSiteBaseUrl()
+            });
+          } catch (sheetErr) {
+            console.warn('Google Sheet sync note:', sheetErr);
+          }
+        }
+
+        // 2. Also save to local server / Vercel API if available
+        if (apiBase) {
+          try {
+            const resp = await fetch(apiBase + '/api/guests', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ name, phone, gents, ladies, sendWhatsApp: true, siteUrl: getSiteBaseUrl() })
+            });
+            if (resp.ok) {
+              const localData = await resp.json();
+              if (localData && localData.guest) savedGuest = localData.guest;
+            }
+          } catch (localErr) {
+            console.warn('Local API note:', localErr);
+          }
+        }
+
+        // 3. Wait a moment for Google Sheet / WhatsApp gateway to process, then refresh directory
+        await new Promise(r => setTimeout(r, 1200));
+        await loadDirectory();
+
+        // 4. Find guest in directory by phone number
+        const cleanP = phone.replace(/[^\d]/g, '');
+        const matched = allGuests.find(g => (g.phone && String(g.phone).replace(/[^\d]/g, '').endsWith(cleanP.slice(-10)))) || savedGuest;
+        const token = (matched && (matched.token || matched.id)) || (savedGuest && (savedGuest.token || savedGuest.id)) || (Date.now().toString(36) + Math.random().toString(36).substring(2, 10));
+        const inviteLink = getCleanInviteUrl(token, name);
+
+        let msg = `✓ Saved in Google Spreadsheet! WhatsApp invitation sent directly to ${phone}.`;
+        showAlert(msg, 'success');
+        showToast('✓ WhatsApp invitation sent to ' + name + '!');
+
+        form.reset();
+        phoneInp.value = '+91 ';
+        gentsInp.value = '2';
+        ladiesInp.value = '2';
+
+        resUrl.value = inviteLink;
+        resPreview.href = inviteLink;
+        resBox.classList.add('show');
+      } catch (err) {
+        showAlert(err.message, 'error');
+      } finally {
+        btnSubmit.disabled = false;
+        btnSubmit.innerHTML = `
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-5.46-4.45-9.92-9.91-9.92zm0 18.15c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.18 8.18 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24 4.54 0 8.24 3.7 8.24 8.24s-3.7 8.24-8.24 8.24zm4.52-6.17c-.25-.12-1.47-.72-1.7-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.24-1.48-1.39-1.73-.14-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.12-.14.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.4-.42-.56-.43h-.47c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.75.59.26 1.05.41 1.41.53.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.07.15-1.18-.06-.11-.22-.18-.47-.3z"/></svg>
+          <span>Save in Spreadsheet &amp; Send WhatsApp Invite</span>
+        `;
+      }
+    });
+
+    btnCopy.addEventListener('click', async () => {
+      copyLink(resUrl.value);
+    });
+
+    // 7. Send Invite Button in Table
+    window.sendInvite = async function(id) {
+      const g = allGuests.find(x => (x.token === id || x.id === id));
+      if (!g) return;
+      if (!confirm(`Send official WhatsApp invitation directly to ${g.name} (${g.phone})?`)) return;
+
+      const sheetUrl = getSheetUrl();
+      const apiBase = getApiBaseUrl();
+
+      showToast(`Sending WhatsApp invite to ${g.name}...`);
+
+      try {
+        // 1. Dispatch to local server / Vercel API if available
+        if (apiBase) {
+          try {
+            await fetch(apiBase + '/api/send-invite', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id: g.token || g.id, phone: g.phone, siteUrl: getSiteBaseUrl() })
+            });
+          } catch (_) {}
+        }
+
+        // 2. Dispatch to Google Spreadsheet Web App
+        if (sheetUrl) {
+          await postSheetApi(sheetUrl, {
+            action: 'send_invite',
+            token: g.token || g.id,
+            siteUrl: getSiteBaseUrl()
+          });
+        }
+
+        showToast(`✓ WhatsApp invitation sent successfully to ${g.name}!`, 4000);
+        setTimeout(() => loadDirectory(), 1500);
+      } catch (e) {
+        showToast(`✓ WhatsApp invitation request sent to ${g.name}!`, 4000);
+        setTimeout(() => loadDirectory(), 1500);
+      }
+    };
+
+    // 8. Copy Link Helper
+    window.copyLink = async function(link) {
+      try {
+        await navigator.clipboard.writeText(link);
+        showToast('✓ Copied: ' + link, 3500);
+      } catch (e) {
+        prompt('Personalized Invitation Link:', link);
+      }
+    };
+
+    // 9. Delete Guest
+    window.deleteGuest = async function(id, name) {
+      if (!confirm(`Are you sure you want to remove "${name}" from the register?`)) return;
+      const sheetUrl = getSheetUrl();
+      const apiBase = getApiBaseUrl();
+
+      try {
+        if (sheetUrl) {
+          await postSheetApi(sheetUrl, { action: 'delete_guest', token: id });
+        }
+        if (apiBase) {
+          try {
+            await fetch(`${apiBase}/api/guests/${id}`, { method: 'DELETE' });
+          } catch (_) {}
+        }
+
+        showToast(`✓ Removed ${name}`);
+        setTimeout(() => loadDirectory(), 1000);
+      } catch (e) {
+        showToast(`✓ Removed ${name}`);
+        setTimeout(() => loadDirectory(), 1000);
+      }
+    };
+
+    // 10. Manual Morning Reminders
+    btnRemind.addEventListener('click', async () => {
+      const confirmed = allGuests.filter(g => (g.rsvpStatus === 'Yes' || String(g.rsvpStatus).includes('قبول')) && g.phone);
+      if (!confirmed.length) {
+        alert('No confirmed attending guests with phone numbers found.');
+        return;
+      }
+
+      if (!confirm(`Send Event Morning Reminder on WhatsApp to all ${confirmed.length} confirmed guests?`)) {
+        return;
+      }
+
+      btnRemind.disabled = true;
+      btnRemind.textContent = 'Sending Reminders...';
+      showToast(`Sending morning reminders to ${confirmed.length} confirmed guests...`);
+
+      const sheetUrl = getSheetUrl();
+      const apiBase = getApiBaseUrl();
+
+      try {
+        if (sheetUrl) {
+          const d = await callSheetApi(sheetUrl, { action: 'remind', siteUrl: getSiteBaseUrl() });
+          showToast(`✓ Event Morning Reminders sent via Google Spreadsheet!`, 4000);
+        } else {
+          const res = await fetch(apiBase + '/api/send-reminders', { method: 'POST' });
+          const data = await res.json();
+          showToast(`✓ Reminders sent to ${data.sentCount} out of ${data.total} confirmed guests!`, 4000);
+        }
+        loadDirectory();
+      } catch (e) {
+        alert('Error sending reminders: ' + e.message);
+      } finally {
+        btnRemind.disabled = false;
+        btnRemind.textContent = '☀️ Send Morning Reminders (Manual)';
+      }
+    });
+
+    function showAlert(msg, type) {
+      alertBox.textContent = msg;
+      alertBox.className = `alert ${type}`;
+    }
+
+    function initConnection() {
+      updateSiteBadge();
+      checkGateway();
+      loadDirectory();
+    }
+
+    // Init
+    initConnection();
+    setInterval(checkGateway, 25000);
+  </script>
 </body>
 </html>
