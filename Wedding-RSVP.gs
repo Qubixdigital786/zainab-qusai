@@ -1,3 +1,30 @@
+function invitationText(name, gents, ladies, link) {
+  return [
+    `Dear *${name}*,`,
+    'With immense joy and heartfelt warmth, we invite you to celebrate our wedding with us. Your presence and blessings will make the day even more special. ✨',
+    '*ZAINAB* weds *MULLA QUSAI*',
+    '🗓️ *Wednesday, 13th January 2027*\n📍 *HK Bethak*\n🕰️ *7:15 pm*',
+    `Your invitation is for *${gents} gents* and *${ladies} ladies*.\nPlease RSVP here: ${link}`,
+    'Izan Qubool Kari Aap Zaroor Padharjo. Shukran!'
+  ].join('\n\n');
+}
+
+function reminderText(name) {
+  return [
+    `Dear *${name}*,`,
+    'A gentle reminder for the wedding of *ZAINAB* and *MULLA QUSAI*. We look forward to celebrating with you. ✨',
+    '🗓️ *Wednesday, 13th January 2027*\n📍 *HK Bethak*\n🕰️ *7:15 pm*',
+    'Aap Zaroor Padharjo. Shukran!'
+  ].join('\n\n');
+}
+
+function thankYouText(name, attending) {
+  const reply = attending
+    ? 'Shukran for confirming! We look forward to celebrating with you. ✨'
+    : 'Shukran for letting us know. We will miss you and would love for you to remember us in your duas.';
+  return `Dear *${name}*,\n\n${reply}\n\n*Zainab & Mulla Qusai*`;
+}
+
 // Paste into Code.gs in the wedding spreadsheet. See SETUP at the end.
 const WEDDING = {
   book: '1YYw743wlpqMC51LZeq349Gia0wmdMmLfJLasjW9QPI8',
@@ -269,15 +296,7 @@ function createWeddingInviteDirect(details) {
       row[COL.updated] = nowText_();
       const token = row[COL.token];
       const url = link_(token, name, siteUrlParam);
-      const inviteMsg = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\nبعد السلام الجميل\n\n' +
-        'Dear ' + name + ',\n' +
-        'With the raza and barakaat of Syedna Aali Qadr Mufaddal Saifuddin (TUS), you are cordially invited to the Wedding Celebration of:\n\n' +
-        '✨ Zainab weds Mulla Qusai ✨\n' +
-        WEDDING.event + '.\n\n' +
-        'Your invitation is for: ' + g + ' Gents and ' + l + ' Ladies.\n\n' +
-        'Please view your personalized invitation & RSVP here:\n' + url + '\n\n' +
-        'آپ نا يهان مردوما (' + g + ')\nانے بيراو ما (' + l + ')\nمع الأكرام خوشي نا جمن نو اذن پيش كريے چھے\n\n' +
-        'Warmest Regards,\nMurtaza Ghasia & Family';
+      const inviteMsg = invitationText(name, g, l, url);
       try {
         sendSingleMessage_(phone, inviteMsg);
         row[COL.sent] = 'Sent';
@@ -290,15 +309,7 @@ function createWeddingInviteDirect(details) {
     const url = link_(token, name, siteUrlParam);
     const row = [name, phone, g, l, 'Pending', '', '', '', '', nowText_(), '', '', '', token, 0, '[]'];
     
-    const inviteMsg = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\nبعد السلام الجميل\n\n' +
-      'Dear ' + name + ',\n' +
-      'With the raza and barakaat of Syedna Aali Qadr Mufaddal Saifuddin (TUS), you are cordially invited to the Wedding Celebration of:\n\n' +
-      '✨ Zainab weds Mulla Qusai ✨\n' +
-      WEDDING.event + '.\n\n' +
-      'Your invitation is for: ' + g + ' Gents and ' + l + ' Ladies.\n\n' +
-      'Please view your personalized invitation & RSVP here:\n' + url + '\n\n' +
-      'آپ نا يهان مردوما (' + g + ')\nانے بيراو ما (' + l + ')\nمع الأكرام خوشي نا جمن نو اذن پيش كريے چھے\n\n' +
-      'Warmest Regards,\nMurtaza Ghasia & Family';
+    const inviteMsg = invitationText(name, g, l, url);
 
     addMessage_(row, 'sent', inviteMsg, 'invite');
     writeRow_(sheet, sheet.getLastRow() + 1, row);
@@ -307,6 +318,7 @@ function createWeddingInviteDirect(details) {
     try {
       sendSingleMessage_(phone, inviteMsg);
       row[COL.sent] = 'Sent';
+      row[COL.queue] = '[]';
       writeRow_(sheet, sheet.getLastRow(), row);
       return { url, status: 'Sent via WhatsApp' };
     } catch (e) {
@@ -355,10 +367,7 @@ function saveWeddingReply(token, data) {
     row[9] = nowText_();
     row[14]++;
 
-    const thankMsg = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\\nبعد السلام الجميل\\n\\n' +
-      'Shukran, ' + name + '!\\n' +
-      (yes ? '✓ Your RSVP for Zainab weds Mulla Qusai’s wedding is confirmed!\\nMembers: ' + g + ' Gents (مرد), ' + l + ' Ladies (بيراو).\\nWe eagerly look forward to seeing you!' :
-             'Shukran for letting us know. You will be dearly missed, and we appreciate your duas and blessings.');
+    const thankMsg = thankYouText(name, yes);
 
     addMessage_(row, 'thanked', thankMsg, 'reply-' + row[14]);
     writeRow_(sheet, idx, row);
@@ -366,6 +375,7 @@ function saveWeddingReply(token, data) {
     try {
       sendSingleMessage_(row[COL.phone], thankMsg);
       row[COL.thanked] = 'Sent';
+      row[COL.queue] = JSON.stringify(JSON.parse(row[COL.queue]).filter(job => job.id !== row[COL.token] + '-reply-' + row[COL.revision]));
       writeRow_(sheet, idx, row);
     } catch (_) {}
 
@@ -393,10 +403,12 @@ function sendSingleMessage_(phone, text) {
     },
     payload: JSON.stringify({ chatId: cleaned + '@c.us', text: text.replace(/\\n/g, '\n') })
   });
-  return response.getResponseCode();
+  const code = response.getResponseCode();
+  if (code < 200 || code >= 300) throw Error('WhatsApp gateway returned HTTP ' + code);
+  return code;
 }
 
-function sendManualMorningReminders_() {
+function sendManualMorningReminders_(interactive = true) {
   const sheet = tab_();
   const records = sheet.getDataRange().getValues();
   let count = 0;
@@ -404,12 +416,7 @@ function sendManualMorningReminders_() {
   for (let i = 1; i < records.length; i++) {
     const row = records[i];
     if (row[COL.attending] === 'Yes' && row[COL.phone]) {
-      const reminder = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\\nبعد السلام الجميل\\n\\n' +
-        '🌸 Mubarak Day Greetings, ' + row[0] + '! 🌸\\n\\n' +
-        'Today is the auspicious Wedding Celebration of Zainab weds Mulla Qusai!\\n' +
-        WEDDING.event + '.\\n\\n' +
-        'We look forward to celebrating together with you tonight!\\n' +
-        'Warmest Regards,\\nMurtaza Ghasia & Family';
+      const reminder = reminderText(row[COL.name]);
 
       try {
         sendSingleMessage_(row[COL.phone], reminder);
@@ -422,7 +429,8 @@ function sendManualMorningReminders_() {
     }
   }
 
-  SpreadsheetApp.getUi().alert('✓ Morning reminders sent to ' + count + ' attending guests!');
+  if (interactive) SpreadsheetApp.getUi().alert('Reminders sent to ' + count + ' attending guests.');
+  return count;
 }
 
 function inMorning_(date) {
@@ -443,7 +451,7 @@ function processWeddingMessages_() {
     if (!row[COL.token]) continue;
 
     if (isMorning && row[COL.attending] === 'Yes' && !row[COL.reminded]) {
-      const morningMsg = 'Good morning, ' + row[0] + '! Today is the auspicious wedding of Zainab weds Mulla Qusai at 7:15 PM, H.K. Bethak. We look forward to seeing you!';
+      const morningMsg = reminderText(row[COL.name]);
       addMessage_(row, 'reminded', morningMsg, 'morning');
     }
 
@@ -485,8 +493,8 @@ function doPost(e) {
       const result = createWeddingInviteDirect({
         name: data.name,
         phone: data.phone,
-        g: parseInt(data.g || data.gents || 2, 10),
-        l: parseInt(data.l || data.ladies || 2, 10),
+        g: parseInt(data.g ?? data.gents ?? 2, 10),
+        l: parseInt(data.l ?? data.ladies ?? 2, 10),
         siteUrl: data.siteUrl || data.site_url || ''
       });
       return output({ success: true, ...result });
@@ -524,15 +532,7 @@ function doPost(e) {
       const url = link_(row[COL.token], row[COL.name], data.siteUrl || '');
       const g = row[COL.g];
       const l = row[COL.l];
-      const inviteMsg = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\nبعد السلام الجميل\n\n' +
-        'Dear ' + row[COL.name] + ',\n' +
-        'With the raza and barakaat of Syedna Aali Qadr Mufaddal Saifuddin (TUS), you are cordially invited to the Wedding Celebration of:\n\n' +
-        '✨ Zainab weds Mulla Qusai ✨\n' +
-        WEDDING.event + '.\n\n' +
-        'Your invitation is for: ' + g + ' Gents and ' + l + ' Ladies.\n\n' +
-        'Please view your personalized invitation & RSVP here:\n' + url + '\n\n' +
-        'آپ نا يهان مردوما (' + g + ')\nانے بيراو ما (' + l + ')\nمع الأكرام خوشي نا جمن نو اذن پيش كريے چھے\n\n' +
-        'Warmest Regards,\nMurtaza Ghasia & Family';
+      const inviteMsg = invitationText(row[COL.name], g, l, url);
 
       try {
         sendSingleMessage_(row[COL.phone], inviteMsg);
@@ -593,6 +593,10 @@ function doPost(e) {
     const l = attending === 'No' ? 0 : Math.min(maxL, Math.max(0, parseInt(data.ladies || 0, 10)));
 
     if (guestFound && targetRow) {
+      if (guestFound[COL.attending] === attending && guestFound[COL.reply] === name &&
+          guestFound[COL.rg] === g && guestFound[COL.rl] === l && String(guestFound[COL.note] || '') === note) {
+        return output({success:true, saved:true, revision:guestFound[COL.revision]});
+      }
       guestFound[COL.attending] = attending;
       guestFound[COL.reply] = name;
       guestFound[COL.rg] = g;
@@ -601,11 +605,7 @@ function doPost(e) {
       guestFound[COL.updated] = nowText_();
       guestFound[COL.revision] = (guestFound[COL.revision] || 0) + 1;
 
-      const thankMsg = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\nبعد السلام الجميل\n\n' +
-        'Shukran, ' + name + '!\n' +
-        (attending === 'Yes'
-          ? '✓ Your RSVP for Zainab weds Mulla Qusai’s wedding is confirmed with joy!\nConfirmed Members: ' + g + ' Gents (مرد), ' + l + ' Ladies (بيراو).\nWe eagerly look forward to seeing you!'
-          : 'Shukran for letting us know. You will be dearly missed in person, and we cherish your heartfelt duas and blessings.');
+      const thankMsg = thankYouText(name, attending === 'Yes');
 
       writeRow_(sheet, targetRow, guestFound);
 
@@ -626,7 +626,7 @@ function doPost(e) {
       sheet.appendRow(newRow);
 
       if (newPhone) {
-        const thankMsg = 'Shukran, ' + name + '! Your RSVP for Zainab weds Mulla Qusai wedding is confirmed: ' + g + ' Gents, ' + l + ' Ladies (بيراو).';
+        const thankMsg = thankYouText(name, attending === 'Yes');
         try { sendSingleMessage_(newPhone, thankMsg); } catch(_) {}
       }
 
@@ -740,16 +740,32 @@ function doGet(e) {
     }
   }
 
+  if (p.action === 'remind_guest') {
+    try {
+      if (!/^[a-zA-Z0-9-]{12,80}$/.test(p.requestId || '')) throw Error('Missing reminder request ID.');
+      return output(withLock_(() => {
+        const {row} = locate_(tab_(), p.token);
+        if (!row[COL.phone] || row[COL.attending] === 'No') throw Error('This guest is not eligible for a reminder.');
+        const cache = CacheService.getScriptCache();
+        const key = 'reminder:' + row[COL.token] + ':' + p.requestId;
+        if (!cache.get(key)) {
+          sendSingleMessage_(row[COL.phone], reminderText(row[COL.name]));
+          cache.put(key, 'sent', 21600);
+        }
+        return {success: true, sentCount: 1};
+      }));
+    } catch (err) { return output({success: false, error: err.message}); }
+  }
+
   // 4. Trigger manual morning reminders
   if (p.action === 'remind') {
-    sendManualMorningReminders_();
-    return output({ success: true, message: 'Morning reminders triggered.' });
+    return output({ success: true, sentCount: sendManualMorningReminders_(false) });
   }
 
   // 5. Create invite via GET / JSONP
   if (p.action === 'create_invite') {
     try {
-      return output(createWeddingInvite({
+      return output(createWeddingInviteDirect({
         name: p.name,
         phone: p.phone,
         g: p.g,
@@ -784,15 +800,7 @@ function doGet(e) {
       const url = link_(row[COL.token], row[COL.name], p.siteUrl || '');
       const g = row[COL.g];
       const l = row[COL.l];
-      const inviteMsg = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\nبعد السلام الجميل\n\n' +
-        'Dear ' + row[COL.name] + ',\n' +
-        'With the raza and barakaat of Syedna Aali Qadr Mufaddal Saifuddin (TUS), you are cordially invited to the Wedding Celebration of:\n\n' +
-        '✨ Zainab weds Mulla Qusai ✨\n' +
-        WEDDING.event + '.\n\n' +
-        'Your invitation is for: ' + g + ' Gents and ' + l + ' Ladies.\n\n' +
-        'Please view your personalized invitation & RSVP here:\n' + url + '\n\n' +
-        'آپ نا يهان مردوما (' + g + ')\nانے بيراو ما (' + l + ')\nمع الأكرام خوشي نا جمن نو اذن پيش كريے چھے\n\n' +
-        'Warmest Regards,\nMurtaza Ghasia & Family';
+      const inviteMsg = invitationText(row[COL.name], g, l, url);
 
       sendSingleMessage_(row[COL.phone], inviteMsg);
       row[COL.sent] = 'Sent';

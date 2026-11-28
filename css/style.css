@@ -406,6 +406,12 @@ a { color: inherit; text-decoration: none; }
   background-position: left var(--petal-inset, 0px) top, right var(--petal-inset, 0px) bottom;
   opacity: var(--bloom-opacity, 1);
 }
+.invitation-details > .stationery-edges {
+  --screen: var(--edge-height);
+  background: none;
+  mix-blend-mode: normal;
+  opacity: 1;
+}
 .flower-anchor { position: absolute; top: 0; left: var(--petal-inset, 0px); width: var(--upper-flower-size); aspect-ratio: 1; }
 .landing-sprig {
   position: absolute; left: 36%; top: 8.2%; width: 40%; height: auto;

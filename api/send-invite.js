@@ -19,10 +19,10 @@ module.exports = async function handler(req, res) {
 
   if (webAppUrl) {
     try {
+      const siteBase = (body.siteUrl || 'https://e-invite-wedding.vercel.app').replace(/\/+$/, '');
       const resp = await fetch(webAppUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        const siteBase = (body.siteUrl || 'https://e-invite-wedding.vercel.app').replace(/\/+$/, '');
         body: JSON.stringify({ action: 'send_invite', token: body.id || body.token, siteUrl: siteBase })
       });
       const data = await resp.json();

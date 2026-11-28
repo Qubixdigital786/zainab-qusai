@@ -955,6 +955,7 @@
             <td>
               <div class="action-icons">
                 <button type="button" class="btn-mini" title="Send WhatsApp Invite" onclick="sendInvite('${g.token || g.id}')">📲 Invite</button>
+                <button type="button" class="btn-mini" data-remind-guest="${escapeHtml(g.token || g.id)}" ${!g.phone || rsvpClass === 'tag-declined' ? 'disabled' : ''}>Reminder</button>
                 <button type="button" class="btn-mini" title="Copy Personalized Link" onclick="copyLink('${inviteUrl}')">🔗 Copy</button>
                 <a href="${inviteUrl}" target="_blank" class="btn-mini" title="Preview Invitation">↗</a>
                 <button type="button" class="btn-mini btn-mini-del" title="Delete" onclick="deleteGuest('${g.token || g.id}', '${escapeHtml(g.name)}')">✕</button>
@@ -1012,7 +1013,7 @@
         }
 
         // 2. Also save to local server / Vercel API if available
-        if (apiBase) {
+        if (!sheetUrl && apiBase) {
           try {
             const resp = await fetch(apiBase + '/api/guests', {
               method: 'POST',
@@ -1078,7 +1079,7 @@
 
       try {
         // 1. Dispatch to local server / Vercel API if available
-        if (apiBase) {
+        if (!sheetUrl && apiBase) {
           try {
             await fetch(apiBase + '/api/send-invite', {
               method: 'POST',
@@ -1105,6 +1106,27 @@
       }
     };
 
+    tbody.addEventListener('click', async event => {
+      const button = event.target.closest('[data-remind-guest]');
+      if (!button || button.disabled) return;
+      const token = button.dataset.remindGuest;
+      const guest = allGuests.find(g => (g.token || g.id) === token);
+      if (!guest || !confirm(`Send a WhatsApp reminder to ${guest.name} (${guest.phone})?`)) return;
+      button.disabled = true;
+      const requestId = globalThis.crypto?.randomUUID?.() || ('reminder-' + Date.now() + '-' + Math.random().toString(36).slice(2));
+      try {
+        const sheet = getSheetUrl();
+        const result = sheet
+          ? await callSheetApi(sheet, {action:'remind_guest', token, requestId})
+          : await fetch(getApiBaseUrl() + '/api/remind-guest', {
+              method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({token,requestId})
+            }).then(r=>r.json());
+        if (result.success !== true || result.sentCount !== 1) throw Error(result.error || 'The reminder was not confirmed. Check WhatsApp before trying again.');
+        showToast('Reminder sent to ' + guest.name);
+      } catch (err) { showToast(err.message, 5000); }
+      finally { button.disabled = false; }
+    });
+
     // 8. Copy Link Helper
     window.copyLink = async function(link) {
       try {
@@ -1125,7 +1147,7 @@
         if (sheetUrl) {
           await postSheetApi(sheetUrl, { action: 'delete_guest', token: id });
         }
-        if (apiBase) {
+        if (!sheetUrl && apiBase) {
           try {
             await fetch(`${apiBase}/api/guests/${id}`, { method: 'DELETE' });
           } catch (_) {}
@@ -1161,7 +1183,8 @@
       try {
         if (sheetUrl) {
           const d = await callSheetApi(sheetUrl, { action: 'remind', siteUrl: getSiteBaseUrl() });
-          showToast(`✓ Event Morning Reminders sent via Google Spreadsheet!`, 4000);
+          if (!d.success || !Number.isInteger(d.sentCount)) throw Error(d.error || 'Update the Apps Script deployment to confirm reminder delivery.');
+          showToast(`Reminders sent to ${d.sentCount} confirmed guests.`, 4000);
         } else {
           const res = await fetch(apiBase + '/api/send-reminders', { method: 'POST' });
           const data = await res.json();

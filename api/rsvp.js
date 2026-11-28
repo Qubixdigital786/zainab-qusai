@@ -1,3 +1,4 @@
+const {thankYouText} = require('../wedding-messages');
 // Vercel Serverless Function: Guest RSVP & WhatsApp Thank You
 const WA_CONFIG = {
   baseUrl: 'http://72.60.96.183:2886/api',
@@ -83,42 +84,16 @@ module.exports = async function handler(req, res) {
     }
   }
 
+  if (webAppUrl) {
+    if (!sheetResult?.saved) return res.status(502).json({error:sheetResult?.error || 'RSVP could not be confirmed.'});
+    return res.status(200).json(sheetResult);
+  }
   // Thank You WhatsApp Message
   let waResult = null;
   const targetPhone = phone || (sheetResult && sheetResult.phone ? cleanPhoneNumber(sheetResult.phone) : '');
   
   if (targetPhone) {
-    const thankMsg = attending === 'Yes'
-      ? `بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
-بعد السلام الجميل
-
-Dear *${name}*,
-
-✓ *Shukran! Your RSVP has been confirmed with joy!*
-
-We are delighted that you will be joining us for the Wedding Celebration of *Zainab weds Mulla Qusai*.
-
-👥 *Confirmed Attendees:*
-   • Gents (مرد): *${gents}*
-   • Ladies (بيراو): *${ladies}*
-
-📅 *Date:* Wednesday, 13th January 2027
-📍 *Venue:* H.K Bethak
-⏰ *Time:* Waqt Maghrib baad 7:15 PM
-${message ? `\n💬 *Your Dua/Note:* "${message}"\n` : ''}
-We eagerly look forward to welcoming you and your family!
-
-Warmest Regards,
-*Murtaza Ghasia & Family*`
-      : `بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
-بعد السلام الجميل
-
-Dear *${name}*,
-
-Shukran for letting us know. You will be dearly missed at the celebration in person. We cherish your sincere prayers, dua, and blessings for *Zainab weds Mulla Qusai*.
-${message ? `\n💬 *Your Dua/Note:* "${message}"\n` : ''}
-Warmest Regards,
-*Murtaza Ghasia & Family*`;
+    const thankMsg = thankYouText(name, attending === 'Yes');
 
     try {
       waResult = await sendWhatsApp(targetPhone, thankMsg);

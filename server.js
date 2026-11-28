@@ -356,95 +356,15 @@ async function checkWhatsAppStatus() {
   }
 }
 
-// Message Templates
-function getInvitationMessage(guest, hostBaseUrl) {
-  const inviteUrl = guest.inviteUrl;
-  return `بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
-بعد السلام الجميل
-
-Dear *${guest.name}*,
-
-With the raza and barakaat of al-Dai al-Ajal Syedna Aali Qadr Mufaddal Saifuddin (TUS), we cordially invite you and your family to celebrate the auspicious Wedding Celebration of:
-
-✨ *Zainab weds Mulla Qusai* ✨
-*(في شادي قُصَيّ و زَيْنَب)*
-
-📅 *Date:* ${EVENT_INFO.dateEn}
-📍 *Venue:* ${EVENT_INFO.venue}
-⏰ *Time:* ${EVENT_INFO.time}
-   • *Gents:* ${EVENT_INFO.gentsFloor}
-   • *Ladies:* ${EVENT_INFO.ladiesFloor}
-
-👥 *Invited Members for your family:*
-   • Gents (مرد): *${guest.gentsAllocated}*
-   • Ladies (بيراو): *${guest.ladiesAllocated}*
-
-Please open your personal digital wedding invitation and confirm your RSVP here:
-👉 ${inviteUrl}
-
-آپ نا يهان مردوما (${guest.gentsAllocated}) انے بيراوما (${guest.ladiesAllocated})
-مع الأكرام خوشي نا جمن نو اذن پيش كريے چھے
-
-Warmest Regards,
-*Murtaza Ghasia & Family*`;
+const {invitationText, reminderText, thankYouText} = require('./wedding-messages');
+function getInvitationMessage(guest) {
+  return invitationText(guest.name, guest.gentsAllocated, guest.ladiesAllocated, guest.inviteUrl);
 }
-
-function getThankYouMessage(guest, status, confirmedGents, confirmedLadies, message) {
-  if (status === 'Yes') {
-    let noteTxt = message ? `\n💬 *Your Dua/Note:* "${message}"\n` : '';
-    return `بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
-بعد السلام الجميل
-
-Dear *${guest.name}*,
-
-✓ *Shukran! Your RSVP has been confirmed with joy!*
-
-We are delighted that you will be joining us for the Wedding Celebration of *Zainab weds Mulla Qusai*.
-
-👥 *Confirmed Attendees:*
-   • Gents (مرد): *${confirmedGents}*
-   • Ladies (بيراو): *${confirmedLadies}*
-
-📅 *Date:* ${EVENT_INFO.dateEn}
-📍 *Venue:* ${EVENT_INFO.venue}
-⏰ *Time:* ${EVENT_INFO.time}
-${noteTxt}
-We eagerly look forward to welcoming you and your family!
-
-Warmest Regards,
-*Murtaza Ghasia & Family*`;
-  } else {
-    let noteTxt = message ? `\n💬 *Your Dua/Note:* "${message}"\n` : '';
-    return `بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
-بعد السلام الجميل
-
-Dear *${guest.name}*,
-
-Shukran for letting us know. You will be dearly missed at the celebration in person. We cherish your sincere prayers, dua, and blessings for *Zainab weds Mulla Qusai*.
-${noteTxt}
-Warmest Regards,
-*Murtaza Ghasia & Family*`;
-  }
+function getThankYouMessage(guest, status) {
+  return thankYouText(guest.replyName || guest.name, status === 'Yes');
 }
-
 function getMorningReminderMessage(guest) {
-  return `بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
-بعد السلام الجميل
-
-🌸 *Mubarak Day Greetings, ${guest.name}!* 🌸
-
-Today is the auspicious wedding celebration of *Zainab weds Mulla Qusai*!
-
-📍 *Venue:* ${EVENT_INFO.venue}
-⏰ *Time:* Tonight, ${EVENT_INFO.time}
-   • *Gents:* ${EVENT_INFO.gentsFloor}
-   • *Ladies:* ${EVENT_INFO.ladiesFloor}
-🗺️ *Directions:* ${EVENT_INFO.mapsLink}
-
-We look forward to celebrating this joyous milestone together with you!
-
-Warmest Regards,
-*Murtaza Ghasia & Family*`;
+  return reminderText(guest.name);
 }
 
 // Helper: HTTP Parser
@@ -759,6 +679,16 @@ const server = http.createServer(async (req, res) => {
       thankYouSent: guest.thankYouSent,
       thankYouResult
     });
+  }
+
+  if (pathname === '/api/remind-guest' && req.method === 'POST') {
+    const {token} = await parseBody(req);
+    const guest = token && loadGuests().find(g => g.token === token || g.id === token);
+    if (!guest || !guest.phone || guest.rsvpStatus === 'No') return sendJson(res, 400, {error:'Select a guest with a WhatsApp number who has not declined.'});
+    try {
+      await sendWhatsAppMessage(guest.phone, reminderText(guest.name));
+      return sendJson(res, 200, {success:true, sentCount:1});
+    } catch (err) { return sendJson(res, 502, {error:err.message}); }
   }
 
   // 8. API: Send Morning Reminders (POST /api/send-reminders or /api/host/remind)

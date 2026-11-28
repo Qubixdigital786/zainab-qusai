@@ -1,3 +1,4 @@
+const {invitationText} = require('../wedding-messages');
 // Vercel Serverless Function: Guest Directory & Invitation Dispatcher
 const WA_CONFIG = {
   baseUrl: 'http://72.60.96.183:2886/api',
@@ -106,40 +107,17 @@ module.exports = async function handler(req, res) {
       }
     }
 
+    if (webAppUrl) {
+      if (!sheetResult || sheetResult.error || !inviteUrl) return res.status(502).json({error:sheetResult?.error || 'Invitation could not be confirmed.'});
+      return res.status(200).json({success:true, url:inviteUrl, guest:{name:body.name.trim(),phone:'+'+cleaned,inviteUrl}, sheetResult});
+    }
     if (!inviteUrl) {
       const fallbackToken = Math.random().toString(36).substring(2) + Date.now().toString(36);
       inviteUrl = `${siteBase}/?invite=${fallbackToken}&to=${encodeURIComponent(body.name.trim())}&g=${gents}&l=${ladies}`;
     }
 
     // Official WhatsApp Invitation Message
-    const inviteMsg = `بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
-بعد السلام الجميل
-
-Dear *${body.name.trim()}*,
-
-With the raza and barakaat of al-Dai al-Ajal Syedna Aali Qadr Mufaddal Saifuddin (TUS), we cordially invite you and your family to celebrate the auspicious Wedding Celebration of:
-
-✨ *Zainab weds Mulla Qusai* ✨
-*(في شادي قُصَيّ و زَيْنَب)*
-
-📅 *Date:* Wednesday, 13th January 2027
-📍 *Venue:* H.K Bethak
-⏰ *Time:* Waqt Maghrib baad 7:15 PM
-   • *Gents:* 1st Floor
-   • *Ladies:* 3rd Floor
-
-👥 *Invited Members for your family:*
-   • Gents (مرد): *${gents}*
-   • Ladies (بيراو): *${ladies}*
-
-Please open your personal digital wedding invitation and confirm your RSVP here:
-👉 ${inviteUrl}
-
-آپ نا يهان مردوما (${gents}) انے بيراو ما (${ladies})
-مع الأكرام خوشي نا جمن نو اذن پيش كريے چھے
-
-Warmest Regards,
-*Murtaza Ghasia & Family*`;
+    const inviteMsg = invitationText(body.name.trim(), gents, ladies, inviteUrl);
 
     let waResult = null;
     try {
