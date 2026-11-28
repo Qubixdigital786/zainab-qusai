@@ -434,6 +434,14 @@ a { color: inherit; text-decoration: none; }
   box-shadow: 0 13px 36px #69492016;
   border: 1px solid #cdbba7;
 }
+.invitation-details {
+  --field: #fff;
+  --wash: #faf6ef;
+}
+.invitation-details :is(.panel, .eventbox, .guest-allocation-card, .cd) {
+  background: linear-gradient(120deg, #ffffffd6, #ffffffba),
+    url('../assets/paper-grain.webp') center / 224px repeat #fff;
+}
 .panel::before, .eventbox::before {
   content: '';
   position: absolute;
