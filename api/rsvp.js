@@ -93,7 +93,7 @@ module.exports = async function handler(req, res) {
   const targetPhone = phone || (sheetResult && sheetResult.phone ? cleanPhoneNumber(sheetResult.phone) : '');
   
   if (targetPhone) {
-    const thankMsg = thankYouText(name, attending === 'Yes');
+    const thankMsg = thankYouText(name, attending === 'Yes', gents, ladies);
 
     try {
       waResult = await sendWhatsApp(targetPhone, thankMsg);

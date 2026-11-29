@@ -364,10 +364,121 @@ function initRSVP() {
   }
 }
 
+// --- 6. Wedding Background Audio ---
+function initAudio() {
+  const audio = document.getElementById('wedding-audio');
+  const toggle = document.getElementById('audio-toggle');
+  if (!audio || !toggle) return;
+
+  const label = toggle.querySelector('.audio-toggle__text');
+  let userPaused = false;
+  let blockedByBrowser = false;
+  const unlockEvents = ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown'];
+
+  function isAudible() {
+    return !audio.paused && !audio.ended && !audio.muted;
+  }
+
+  function syncUi() {
+    const playing = isAudible();
+    toggle.classList.toggle('is-playing', playing);
+    toggle.classList.toggle('needs-tap', !playing && blockedByBrowser && !userPaused);
+    toggle.setAttribute('aria-pressed', playing ? 'true' : 'false');
+    toggle.setAttribute('aria-label', playing ? 'Pause wedding music' : 'Tap to play wedding music');
+    if (label) {
+      label.textContent = playing ? 'Playing' : (blockedByBrowser && !userPaused ? 'Tap for Music' : 'Music');
+    }
+  }
+
+  function removeUnlockListeners() {
+    unlockEvents.forEach(evt => window.removeEventListener(evt, unlock, true));
+  }
+
+  function primeMuted() {
+    if (userPaused || !audio.paused) return;
+    audio.muted = true;
+    const p = audio.play();
+    if (p && p.catch) p.catch(() => {});
+  }
+
+  function tryPlay(fromGesture = false) {
+    if (userPaused) return Promise.resolve();
+    if (fromGesture) audio.muted = false;
+    if (isAudible()) {
+      removeUnlockListeners();
+      syncUi();
+      return Promise.resolve();
+    }
+    let playPromise;
+    try {
+      playPromise = audio.play();
+    } catch (_) {
+      blockedByBrowser = true;
+      syncUi();
+      return Promise.resolve();
+    }
+    if (playPromise && typeof playPromise.then === 'function') {
+      return playPromise.then(() => {
+        if (isAudible()) {
+          blockedByBrowser = false;
+          removeUnlockListeners();
+        }
+        syncUi();
+      }).catch(() => {
+        blockedByBrowser = true;
+        if (!fromGesture) primeMuted();
+        syncUi();
+      });
+    }
+    syncUi();
+    return Promise.resolve();
+  }
+
+  audio.addEventListener('play', syncUi);
+  audio.addEventListener('pause', syncUi);
+  audio.addEventListener('volumechange', syncUi);
+  audio.addEventListener('ended', syncUi);
+
+  toggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!isAudible()) {
+      userPaused = false;
+      blockedByBrowser = false;
+      audio.muted = false;
+      try {
+        const p = audio.play();
+        if (p && p.catch) p.catch(() => {});
+      } catch (_) {}
+      removeUnlockListeners();
+    } else {
+      userPaused = true;
+      audio.pause();
+    }
+    syncUi();
+  });
+
+  function unlock(e) {
+    if (e && e.target && toggle.contains(e.target)) return;
+    if (userPaused) {
+      removeUnlockListeners();
+      return;
+    }
+    tryPlay(true);
+  }
+
+  unlockEvents.forEach(evt =>
+    window.addEventListener(evt, unlock, { capture: true, passive: true })
+  );
+
+  // Attempt immediate unmuted autoplay on load (and prime muted if browser blocks sound)
+  tryPlay(false);
+}
+
 // DOM Ready
 document.addEventListener('DOMContentLoaded', () => {
   personalize();
   initCountdown();
   initCalendar();
   initRSVP();
+  initAudio();
 });

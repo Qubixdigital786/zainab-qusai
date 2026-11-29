@@ -40,7 +40,7 @@ async function sendWhatsApp(phone, text) {
 
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
 
   if (req.method === 'OPTIONS') return res.status(200).end();
@@ -58,12 +58,31 @@ module.exports = async function handler(req, res) {
         return res.status(500).json({ error: 'Failed fetching from Google Spreadsheet: ' + err.message });
       }
     }
-    // Fallback if sheet URL not yet configured
     return res.status(200).json({
       guests: [],
       stats: { totalGuests: 0, totalAllocated: 0, invitesSent: 0, attending: 0, declined: 0, pending: 0, totalConfirmed: 0 },
       note: 'Configure GOOGLE_SHEET_WEBAPP_URL to sync directly with your Google Spreadsheet.'
     });
+  }
+
+  // 1b. DELETE: Remove guest from Google Spreadsheet
+  if (req.method === 'DELETE') {
+    const token = (req.query && (req.query.token || req.query.id)) || '';
+    if (!token) return res.status(400).json({ error: 'Guest token is required.' });
+    if (webAppUrl) {
+      try {
+        const resp = await fetch(webAppUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'delete_guest', token })
+        });
+        const data = await resp.json();
+        return res.status(200).json(data);
+      } catch (err) {
+        return res.status(500).json({ error: err.message });
+      }
+    }
+    return res.status(400).json({ error: 'Google Spreadsheet Web App URL required.' });
   }
 
   // 2. POST: Create invite & save in Google Spreadsheet
@@ -75,8 +94,8 @@ module.exports = async function handler(req, res) {
 
     const siteBase = (body.siteUrl || (req.headers.host ? `${req.headers['x-forwarded-proto'] || 'https'}://${req.headers.host}` : 'https://e-invite-wedding.vercel.app')).replace(/\/+$/, '');
     const cleaned = cleanPhoneNumber(body.phone);
-    const gents = Math.max(0, parseInt(body.gents || body.g || 2, 10));
-    const ladies = Math.max(0, parseInt(body.ladies || body.l || 2, 10));
+    const gents = Math.max(0, parseInt(body.gents ?? body.g ?? 2, 10));
+    const ladies = Math.max(0, parseInt(body.ladies ?? body.l ?? 2, 10));
 
     let sheetResult = null;
     let inviteUrl = '';
@@ -99,7 +118,7 @@ module.exports = async function handler(req, res) {
         if (sheetResult.url) {
           const tokenMatch = sheetResult.url.match(/invite=([a-f0-9]+)/i);
           if (tokenMatch) {
-            inviteUrl = `${siteBase}/?invite=${tokenMatch[1]}&to=${encodeURIComponent(body.name.trim())}`;
+            inviteUrl = `${siteBase}/?invite=${tokenMatch[1]}`;
           }
         }
       } catch (e) {
@@ -109,11 +128,11 @@ module.exports = async function handler(req, res) {
 
     if (webAppUrl) {
       if (!sheetResult || sheetResult.error || !inviteUrl) return res.status(502).json({error:sheetResult?.error || 'Invitation could not be confirmed.'});
-      return res.status(200).json({success:true, url:inviteUrl, guest:{name:body.name.trim(),phone:'+'+cleaned,inviteUrl}, sheetResult});
+      return res.status(200).json({success:true, url:inviteUrl, status: sheetResult.status || 'Sent', guest:{name:body.name.trim(),phone:'+'+cleaned,inviteUrl}, sheetResult});
     }
     if (!inviteUrl) {
       const fallbackToken = Math.random().toString(36).substring(2) + Date.now().toString(36);
-      inviteUrl = `${siteBase}/?invite=${fallbackToken}&to=${encodeURIComponent(body.name.trim())}&g=${gents}&l=${ladies}`;
+      inviteUrl = `${siteBase}/?invite=${fallbackToken}`;
     }
 
     // Official WhatsApp Invitation Message
