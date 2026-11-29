@@ -1,28 +1,72 @@
+function cleanDisplayName(name) {
+  return String(name || '').replace(/[\r\n\t]+/g, ' ').replace(/\*/g, '').trim() || 'Our Honoured Guest';
+}
+
+function greeting(name) {
+  return `Dear *${cleanDisplayName(name)}*,`;
+}
+
+function weddingDetails() {
+  return [
+    '🗓️ *Date:* Wednesday, 13th January 2027 (6 Shaban 1448 H)',
+    '🕰️ *Time:* 7:15 PM',
+    '📍 *Venue:* H.K Bethak',
+    '🏢 *Seating:* Gents – 1st Floor | Ladies – 3rd Floor'
+  ].join('\n');
+}
+
 function invitationText(name, gents, ladies, link) {
   return [
-    `Dear *${name}*,`,
-    'With immense joy and heartfelt warmth, we invite you to celebrate our wedding with us. Your presence and blessings will make the day even more special. ✨',
-    '*ZAINAB* weds *MULLA QUSAI*',
-    '🗓️ *Wednesday, 13th January 2027*\n📍 *HK Bethak*\n🕰️ *7:15 pm*',
-    `Your invitation is for *${gents} gents* and *${ladies} ladies*.\nPlease RSVP here: ${link}`,
-    'Izan Qubool Kari Aap Zaroor Padharjo. Shukran!'
+    greeting(name),
+    'With immense joy and heartfelt warmth, we invite you to celebrate the wedding of',
+    '💍 *Zainab weds Mulla Qusai*',
+    weddingDetails(),
+    `👥 *Invited Guests:*\n• Gents: ${gents}\n• Ladies: ${ladies}`,
+    `✨ *Open your personal invitation & RSVP:*\n${link}`,
+    'Izan Qubool Kari Aap Zaroor Padharjo.\nShukran!'
   ].join('\n\n');
 }
 
-function reminderText(name) {
+function reminderText(name, link) {
+  const parts = [
+    greeting(name),
+    'A warm reminder for the wedding celebration of *Zainab weds Mulla Qusai*. ✨',
+    weddingDetails()
+  ];
+  if (link) {
+    parts.push(`📍 *Invitation & Venue Directions:*\n${link}`);
+  }
+  parts.push('We look forward to celebrating with you. Aap Zaroor Padharjo!');
+  return parts.join('\n\n');
+}
+
+function thankYouText(name, attending, gents, ladies) {
+  if (attending) {
+    const parts = [
+      greeting(name),
+      'Shukran for confirming your RSVP for the wedding of *Zainab weds Mulla Qusai*! ✨'
+    ];
+    if (gents !== undefined && ladies !== undefined) {
+      parts.push(`👥 *Confirmed Guests:*\n• Gents: ${gents}\n• Ladies: ${ladies}`);
+    }
+    parts.push(weddingDetails());
+    parts.push('We look forward to welcoming you with joy.\n*Zainab & Mulla Qusai*');
+    return parts.join('\n\n');
+  }
   return [
-    `Dear *${name}*,`,
-    'A gentle reminder for the wedding of *ZAINAB* and *MULLA QUSAI*. We look forward to celebrating with you. ✨',
-    '🗓️ *Wednesday, 13th January 2027*\n📍 *HK Bethak*\n🕰️ *7:15 pm*',
-    'Aap Zaroor Padharjo. Shukran!'
+    greeting(name),
+    'Shukran for letting us know. We will miss your presence at the wedding of *Zainab weds Mulla Qusai*.',
+    'Please remember us in your duas.\n*Zainab & Mulla Qusai*'
   ].join('\n\n');
 }
 
-function thankYouText(name, attending) {
-  const reply = attending
-    ? 'Shukran for confirming! We look forward to celebrating with you. ✨'
-    : 'Shukran for letting us know. We will miss you and would love for you to remember us in your duas.';
-  return `Dear *${name}*,\n\n${reply}\n\n*Zainab & Mulla Qusai*`;
+function postWeddingThankYouText(name) {
+  return [
+    greeting(name),
+    'Shukran from the bottom of our hearts for gracing our wedding celebration with your presence and duas. ✨',
+    'May Allah grant you barakah and happiness always.',
+    'With love & gratitude,\n*Zainab & Mulla Qusai*'
+  ].join('\n\n');
 }
 
 // Paste into Code.gs in the wedding spreadsheet. See SETUP at the end.
@@ -42,12 +86,14 @@ const WEDDING = {
 const COLUMNS = [
   'Family name', 'WhatsApp number', 'Invited gents', 'Invited ladies', 'RSVP',
   'Reply name', 'Attending gents', 'Attending ladies', 'Wishes', 'Last updated (IST)',
-  'Invitation message', 'Latest thank-you', 'Morning reminder', 'Private invitation ID', 'Revision', 'Message queue'
+  'Invitation message', 'Latest thank-you', 'Morning reminder', 'Private invitation ID', 'Revision', 'Message queue',
+  'Attended wedding', 'Post-wedding thank-you'
 ];
 
 const COL = {
   name: 0, phone: 1, g: 2, l: 3, attending: 4, reply: 5, rg: 6, rl: 7, note: 8, updated: 9,
-  sent: 10, thanked: 11, reminded: 12, token: 13, revision: 14, queue: 15
+  sent: 10, thanked: 11, reminded: 12, token: 13, revision: 14, queue: 15,
+  attended: 16, postThanked: 17
 };
 
 function onOpen() {
@@ -55,6 +101,7 @@ function onOpen() {
     .addItem('⚡ Setup / Auto-Create Sheet Template', 'setupWedding')
     .addItem('✉️ Create & Send WhatsApp Invitation', 'showWeddingAdmin_')
     .addItem('☀️ Send Morning Reminders Now (Manual)', 'sendManualMorningReminders_')
+    .addItem('💐 Send Post-Wedding Thank-You (Manual)', 'sendManualPostWeddingThankYous_')
     .addItem('🌐 Configure Wedding Website URL', 'setWeddingSiteUrl_')
     .addSeparator()
     .addItem('📥 Export Spreadsheet Backup (.xlsx)', 'showExcelLink_')
@@ -170,9 +217,6 @@ function setWeddingSiteUrl_() {
 
 function link_(token, guestName, customSiteUrl) {
   const base = customSiteUrl ? customSiteUrl.replace(/\/+$/, '') : getTargetSiteUrl_();
-  if (guestName) {
-    return base + '/?invite=' + encodeURIComponent(token) + '&to=' + encodeURIComponent(guestName);
-  }
   return base + '/?invite=' + encodeURIComponent(token);
 }
 
@@ -307,7 +351,7 @@ function createWeddingInviteDirect(details) {
 
     const token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
     const url = link_(token, name, siteUrlParam);
-    const row = [name, phone, g, l, 'Pending', '', '', '', '', nowText_(), '', '', '', token, 0, '[]'];
+    const row = [name, phone, g, l, 'Pending', '', '', '', '', nowText_(), '', '', '', token, 0, '[]', '', ''];
     
     const inviteMsg = invitationText(name, g, l, url);
 
@@ -367,7 +411,7 @@ function saveWeddingReply(token, data) {
     row[9] = nowText_();
     row[14]++;
 
-    const thankMsg = thankYouText(name, yes);
+    const thankMsg = thankYouText(name, yes, g, l);
 
     addMessage_(row, 'thanked', thankMsg, 'reply-' + row[14]);
     writeRow_(sheet, idx, row);
@@ -416,7 +460,7 @@ function sendManualMorningReminders_(interactive = true) {
   for (let i = 1; i < records.length; i++) {
     const row = records[i];
     if (row[COL.attending] === 'Yes' && row[COL.phone]) {
-      const reminder = reminderText(row[COL.name]);
+      const reminder = reminderText(row[COL.name], link_(row[COL.token], row[COL.name]));
 
       try {
         sendSingleMessage_(row[COL.phone], reminder);
@@ -433,9 +477,99 @@ function sendManualMorningReminders_(interactive = true) {
   return count;
 }
 
+function sendPostWeddingThankYous_(includeConfirmed, interactive) {
+  const res = withLock_(() => {
+    const sheet = tab_();
+    const records = sheet.getDataRange().getValues();
+    let count = 0;
+    let failed = 0;
+    for (let i = 1; i < records.length; i++) {
+      const row = records[i];
+      const alreadySent = String(row[COL.postThanked] || '').startsWith('Sent');
+      const isAttended = row[COL.attended] === 'Yes' || row[COL.attended] === true;
+      const isConfirmed = includeConfirmed && row[COL.attending] === 'Yes';
+      if (!alreadySent && row[COL.phone] && (isAttended || isConfirmed)) {
+        try {
+          sendSingleMessage_(row[COL.phone], postWeddingThankYouText(row[COL.name]));
+          row[COL.attended] = 'Yes';
+          row[COL.postThanked] = 'Sent (' + nowText_() + ')';
+          count++;
+        } catch (err) {
+          row[COL.postThanked] = 'Failed: ' + err.message;
+          failed++;
+        }
+        writeRow_(sheet, i + 1, row);
+      }
+    }
+    return { success: true, sentCount: count, failedCount: failed };
+  });
+  if (interactive) SpreadsheetApp.getUi().alert('Post-wedding thank-yous sent to ' + res.sentCount + ' guests.');
+  return res;
+}
+
+function sendManualPostWeddingThankYous_() {
+  return sendPostWeddingThankYous_(false, true);
+}
+
+function editGuestRecord_(data) {
+  const token = data.token || data.id;
+  if (!token) throw Error('Guest token is required.');
+  return withLock_(() => {
+    const sheet = tab_();
+    const { idx, row } = locate_(sheet, token);
+    if (typeof data.name === 'string' && data.name.trim()) {
+      row[COL.name] = text_(data.name, 100, true);
+    }
+    if (data.phone) {
+      row[COL.phone] = phone_(data.phone);
+    }
+    if (data.g !== undefined && data.g !== null && data.g !== '') {
+      row[COL.g] = number_(parseInt(data.g, 10));
+    }
+    if (data.l !== undefined && data.l !== null && data.l !== '') {
+      row[COL.l] = number_(parseInt(data.l, 10));
+    }
+    if (!(Number(row[COL.g]) + Number(row[COL.l]))) {
+      throw Error('Invite at least one guest.');
+    }
+    if (typeof data.attended === 'boolean') {
+      row[COL.attended] = data.attended ? 'Yes' : '';
+    }
+    row[COL.updated] = nowText_();
+    writeRow_(sheet, idx, row);
+
+    if (data.attended === true && inPostWeddingThanks_(new Date()) && !String(row[COL.postThanked] || '').startsWith('Sent') && row[COL.phone]) {
+      try {
+        sendSingleMessage_(row[COL.phone], postWeddingThankYouText(row[COL.name]));
+        row[COL.postThanked] = 'Sent (' + nowText_() + ')';
+        writeRow_(sheet, idx, row);
+      } catch (_) {}
+    }
+
+    return {
+      success: true,
+      guest: {
+        id: row[COL.token],
+        token: row[COL.token],
+        name: row[COL.name],
+        phone: row[COL.phone],
+        gentsAllocated: Number(row[COL.g]) || 0,
+        ladiesAllocated: Number(row[COL.l]) || 0,
+        attended: row[COL.attended] === 'Yes',
+        postWeddingThankYouSent: String(row[COL.postThanked] || '').startsWith('Sent')
+      }
+    };
+  });
+}
+
 function inMorning_(date) {
   const stamp = Utilities.formatDate(date, WEDDING.zone, 'yyyy-MM-dd HH');
   return stamp.slice(0, 10) === WEDDING.day && +stamp.slice(-2) >= 7 && +stamp.slice(-2) < 12;
+}
+
+function inPostWeddingThanks_(date) {
+  const stamp = Utilities.formatDate(date, WEDDING.zone, 'yyyy-MM-dd HH');
+  return stamp >= '2027-01-14 09';
 }
 
 function processWeddingMessages_() {
@@ -444,6 +578,7 @@ function processWeddingMessages_() {
   const sheet = tab_();
   const date = new Date();
   const isMorning = inMorning_(date);
+  const isPostThanks = inPostWeddingThanks_(date);
 
   const records = sheet.getDataRange().getValues();
   for (let i = 1; i < records.length && Date.now() < end; i++) {
@@ -451,8 +586,12 @@ function processWeddingMessages_() {
     if (!row[COL.token]) continue;
 
     if (isMorning && row[COL.attending] === 'Yes' && !row[COL.reminded]) {
-      const morningMsg = reminderText(row[COL.name]);
+      const morningMsg = reminderText(row[COL.name], link_(row[COL.token], row[COL.name]));
       addMessage_(row, 'reminded', morningMsg, 'morning');
+    }
+
+    if (isPostThanks && (row[COL.attended] === 'Yes' || row[COL.attended] === true) && !row[COL.postThanked] && row[COL.phone]) {
+      addMessage_(row, 'postThanked', postWeddingThankYouText(row[COL.name]), 'wedding-thanks');
     }
 
     const queue = JSON.parse(row[COL.queue] || '[]');
@@ -544,6 +683,33 @@ function doPost(e) {
       }
     }
 
+    // Action 3b: Edit guest details or attendance
+    if (data.action === 'edit_guest') {
+      return output(editGuestRecord_(data));
+    }
+
+    // Action 3c: Send single post-wedding thank-you
+    if (data.action === 'thank_guest') {
+      return output(withLock_(() => {
+        const sheet = tab_();
+        const { idx, row } = locate_(sheet, data.token || data.id);
+        if (!row[COL.phone]) throw Error('This guest does not have a WhatsApp number.');
+        if (String(row[COL.postThanked] || '').startsWith('Sent')) {
+          return { success: true, sentCount: 0, status: 'Already sent' };
+        }
+        sendSingleMessage_(row[COL.phone], postWeddingThankYouText(row[COL.name]));
+        row[COL.attended] = 'Yes';
+        row[COL.postThanked] = 'Sent (' + nowText_() + ')';
+        writeRow_(sheet, idx, row);
+        return { success: true, sentCount: 1, status: 'Sent' };
+      }));
+    }
+
+    // Action 3d: Bulk post-wedding thank-yous
+    if (data.action === 'send_thank_yous') {
+      return output(sendPostWeddingThankYous_(data.includeConfirmed === true, false));
+    }
+
     // Action 4: Save Guest RSVP
     const name = text_(data.name, 100, true);
     const attending = data.attending === 'No' ? 'No' : 'Yes';
@@ -605,7 +771,7 @@ function doPost(e) {
       guestFound[COL.updated] = nowText_();
       guestFound[COL.revision] = (guestFound[COL.revision] || 0) + 1;
 
-      const thankMsg = thankYouText(name, attending === 'Yes');
+      const thankMsg = thankYouText(name, attending === 'Yes', g, l);
 
       writeRow_(sheet, targetRow, guestFound);
 
@@ -622,11 +788,11 @@ function doPost(e) {
       // Create new row
       const newToken = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
       const newPhone = data.phone ? phone_(data.phone) : '';
-      const newRow = [name, newPhone, g, l, attending, name, g, l, note, nowText_(), 'Direct', 'Sent', '', newToken, 1, '[]'];
+      const newRow = [name, newPhone, g, l, attending, name, g, l, note, nowText_(), 'Direct', 'Sent', '', newToken, 1, '[]', '', ''];
       sheet.appendRow(newRow);
 
       if (newPhone) {
-        const thankMsg = thankYouText(name, attending === 'Yes');
+        const thankMsg = thankYouText(name, attending === 'Yes', g, l);
         try { sendSingleMessage_(newPhone, thankMsg); } catch(_) {}
       }
 
@@ -711,6 +877,8 @@ function doGet(e) {
       inviteSent: r[COL.sent] === 'Sent',
       thankYouSent: (r[COL.thanked] || '').startsWith('Sent'),
       reminderSent: (r[COL.reminded] || '').startsWith('Sent'),
+      attended: r[COL.attended] === 'Yes' || r[COL.attended] === true,
+      postWeddingThankYouSent: (r[COL.postThanked] || '').startsWith('Sent'),
       inviteUrl: link_(r[COL.token], r[COL.name])
     }));
 
@@ -744,12 +912,14 @@ function doGet(e) {
     try {
       if (!/^[a-zA-Z0-9-]{12,80}$/.test(p.requestId || '')) throw Error('Missing reminder request ID.');
       return output(withLock_(() => {
-        const {row} = locate_(tab_(), p.token);
+        const { idx, row } = locate_(tab_(), p.token);
         if (!row[COL.phone] || row[COL.attending] === 'No') throw Error('This guest is not eligible for a reminder.');
         const cache = CacheService.getScriptCache();
         const key = 'reminder:' + row[COL.token] + ':' + p.requestId;
         if (!cache.get(key)) {
-          sendSingleMessage_(row[COL.phone], reminderText(row[COL.name]));
+          sendSingleMessage_(row[COL.phone], reminderText(row[COL.name], link_(row[COL.token], row[COL.name])));
+          row[COL.reminded] = 'Sent (' + nowText_() + ')';
+          writeRow_(tab_(), idx, row);
           cache.put(key, 'sent', 21600);
         }
         return {success: true, sentCount: 1};
@@ -757,9 +927,46 @@ function doGet(e) {
     } catch (err) { return output({success: false, error: err.message}); }
   }
 
+  if (p.action === 'thank_guest') {
+    try {
+      return output(withLock_(() => {
+        const sheet = tab_();
+        const { idx, row } = locate_(sheet, p.token);
+        if (!row[COL.phone]) throw Error('This guest does not have a WhatsApp number.');
+        if (String(row[COL.postThanked] || '').startsWith('Sent')) {
+          return { success: true, sentCount: 0, status: 'Already sent' };
+        }
+        sendSingleMessage_(row[COL.phone], postWeddingThankYouText(row[COL.name]));
+        row[COL.attended] = 'Yes';
+        row[COL.postThanked] = 'Sent (' + nowText_() + ')';
+        writeRow_(sheet, idx, row);
+        return { success: true, sentCount: 1, status: 'Sent' };
+      }));
+    } catch (err) { return output({success: false, error: err.message}); }
+  }
+
   // 4. Trigger manual morning reminders
   if (p.action === 'remind') {
     return output({ success: true, sentCount: sendManualMorningReminders_(false) });
+  }
+
+  if (p.action === 'send_thank_yous') {
+    try {
+      return output(sendPostWeddingThankYous_(p.includeConfirmed === '1', false));
+    } catch (err) { return output({ success: false, error: err.message }); }
+  }
+
+  if (p.action === 'edit_guest') {
+    try {
+      return output(editGuestRecord_({
+        token: p.token || p.id,
+        name: p.name,
+        phone: p.phone,
+        g: p.g,
+        l: p.l,
+        attended: p.attended === 'true' ? true : (p.attended === 'false' ? false : undefined)
+      }));
+    } catch (err) { return output({ success: false, error: err.message }); }
   }
 
   // 5. Create invite via GET / JSONP

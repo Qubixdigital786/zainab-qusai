@@ -179,7 +179,7 @@
       text-transform: uppercase;
       font-weight: 600;
     }
-    input[type="text"], input[type="tel"], input[type="number"], input[type="url"] {
+    input[type="text"], input[type="tel"], input[type="number"], input[type="url"], input[type="password"] {
       width: 100%;
       padding: 11px 13px;
       background: #fff;
@@ -241,10 +241,59 @@
     }
     .btn-remind:hover { background: #553453; }
     .btn-remind:disabled { background: #9d859a; cursor: not-allowed; }
+    .btn-thankyou {
+      background: #8a3b64;
+      color: #fff;
+    }
+    .btn-thankyou:hover { background: #6d2c4e; }
+    .btn-thankyou:disabled { background: #b4859d; cursor: not-allowed; }
+    .btn-cancel-edit {
+      background: #f5ebe0;
+      color: #512b48;
+      border: 1px solid #cbbaa8;
+      width: 100%;
+      margin-top: 8px;
+    }
+    .btn-cancel-edit:hover { background: #ebd9c8; }
     .btn-sm {
       padding: 7px 12px;
       font-size: 11.5px;
       border-radius: 8px;
+    }
+    #guest-import {
+      margin-bottom: 14px;
+      background: #fffcf8;
+      border-color: #d8c7b8;
+    }
+    #guest-import h2 {
+      font-size: 16px;
+      margin-bottom: 6px;
+    }
+    #guest-import p {
+      font-size: 14px;
+      color: #6d546b;
+      margin-bottom: 6px;
+    }
+    #guest-import input[type="file"] {
+      font-size: 13.5px;
+      padding: 6px 8px;
+      border: 1px dashed #bfa386;
+      border-radius: 8px;
+      background: #fff;
+      max-width: 100%;
+    }
+    #guest-import select {
+      padding: 6px 10px;
+      border: 1px solid #cbbaa8;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 14px;
+      background: #fff;
+    }
+    #guest-import table {
+      min-width: 520px;
+      font-size: 13.5px;
+      margin-top: 8px;
     }
 
     .tools-bar {
@@ -360,7 +409,8 @@
     .action-icons {
       display: flex;
       gap: 5px;
-      flex-wrap: nowrap;
+      flex-wrap: wrap;
+      min-width: 165px;
       align-items: center;
     }
     .btn-mini {
@@ -379,8 +429,13 @@
       transition: background 0.15s;
     }
     .btn-mini:hover { background: #ebd9c8; }
+    .btn-mini:disabled { opacity: .55; cursor: default; }
+    [hidden] { display: none !important; }
     .btn-mini-del { color: #a92424; }
     .btn-mini-del:hover { background: #fae2e2; }
+    .btn-mini-attended { background: #eef7f2; border-color: #9ecfb2; color: #1e6b3b; font-weight: 600; }
+    .btn-mini-attended:hover { background: #dcf0e4; }
+    .btn-mini-thanked { background: #f3e8f0; border-color: #cfa9c3; color: #6e466b; font-weight: 600; }
 
     .alert {
       padding: 11px 14px;
@@ -453,16 +508,21 @@
         Your database is stored in <strong>Google Spreadsheet</strong> (Sheet ID: <code>1YYw743wlpqMC51LZeq349Gia0wmdMmLfJLasjW9QPI8</code>).<br>
         When hosting on <strong>Vercel</strong> or running locally, enter your deployed <strong>Google Apps Script Web App URL</strong> below:
       </p>
+      <div class="form-group">
+        <label for="admin-key">Host key</label>
+        <input type="password" id="admin-key" autocomplete="current-password" placeholder="Wedding admin key">
+      </div>
+      <label for="sheet-webapp-input">Apps Script deployment URL</label>
       <div style="display: flex; gap: 10px; flex-wrap: wrap;">
         <input type="url" id="sheet-webapp-input" placeholder="https://script.google.com/macros/s/AKfycb.../exec" style="flex: 1; min-width: 260px;">
         <button type="button" class="btn btn-excel btn-sm" id="btn-save-webapp" onclick="saveSheetUrl()">💾 Save &amp; Connect</button>
         <a href="https://docs.google.com/spreadsheets/d/1YYw743wlpqMC51LZeq349Gia0wmdMmLfJLasjW9QPI8/edit" target="_blank" class="btn btn-sm" style="background: #0f9d58; color: white;">📊 Open Google Sheet</a>
       </div>
-      <div id="config-alert" class="note-hint" style="margin-top: 8px;"></div>
+      <div id="config-alert" role="status" class="note-hint" style="margin-top: 8px;"></div>
 
       <!-- Wedding Website URL for WhatsApp Invitations -->
       <div style="margin-top: 16px; padding-top: 14px; border-top: 1px dashed #cbbaa8;">
-        <label style="font-weight: 600; font-size: 12px; color: #512b48; display: block; margin-bottom: 4px;">
+        <label for="site-url-input" style="font-weight: 600; font-size: 12px; color: #512b48; display: block; margin-bottom: 4px;">
           🌐 Wedding Website Domain (Sent in WhatsApp Messages &amp; Links)
         </label>
         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
@@ -508,7 +568,7 @@
     <div class="app-layout">
       <!-- Left: Create Invitation Form -->
       <div class="box-card">
-        <h2>Create &amp; Send Invitation</h2>
+        <h2 id="form-heading">Create &amp; Send Invitation</h2>
         <form id="invite-form">
           <div class="form-group">
             <label for="f-name">Guest / Family Name</label>
@@ -537,7 +597,8 @@
             <span>Save in Spreadsheet &amp; Send WhatsApp Invite</span>
           </button>
 
-          <div id="form-alert" class="alert"></div>
+          <button type="button" class="btn btn-sm btn-cancel-edit" id="cancel-edit" hidden>Cancel Edit</button>
+          <div id="form-alert" class="alert" role="status"></div>
         </form>
 
         <div id="invite-result-box" class="invite-result">
@@ -573,8 +634,14 @@
           <button type="button" class="btn btn-remind btn-sm" id="btn-send-reminders">
             <span>☀️ Send Morning Reminders (Manual)</span>
           </button>
+          <button type="button" class="btn btn-thankyou btn-sm" id="btn-send-thank-yous">
+            <span>💐 Send Post-Wedding Thank-You (Manual)</span>
+          </button>
         </div>
 
+        <div id="guest-import"></div>
+        <p class="note-hint" style="margin: 12px 0">Mark guests who came as attended. Their wedding thank-you is scheduled for 14 January at 9 AM India time. You can also send it individually after the wedding.</p>
+        <div id="action-status" class="alert" role="status"></div>
         <!-- Table with Scroll Containment -->
         <div class="table-wrapper">
           <div class="table-scroll-hint">👈 Swipe horizontally to view all columns 👉</div>
@@ -588,12 +655,13 @@
                   <th>WhatsApp</th>
                   <th>RSVP</th>
                   <th>Confirmed</th>
+                  <th>Attended</th>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody id="guests-tbody">
                 <tr>
-                  <td colspan="7" style="text-align: center; color: #826a7e; padding: 24px;">Loading guest list...</td>
+                  <td colspan="8" style="text-align: center; color: #826a7e; padding: 24px;">Loading guest list...</td>
                 </tr>
               </tbody>
             </table>
@@ -605,614 +673,7 @@
 
   <div id="toast" class="toast-msg"></div>
 
-  <script>
-    const form = document.getElementById('invite-form');
-    const nameInp = document.getElementById('f-name');
-    const phoneInp = document.getElementById('f-phone');
-    const gentsInp = document.getElementById('f-gents');
-    const ladiesInp = document.getElementById('f-ladies');
-    const btnSubmit = document.getElementById('btn-submit-invite');
-    const alertBox = document.getElementById('form-alert');
-    const resBox = document.getElementById('invite-result-box');
-    const resUrl = document.getElementById('res-url');
-    const resPreview = document.getElementById('res-preview-link');
-    const btnCopy = document.getElementById('btn-copy-url');
-    const waBadge = document.getElementById('wa-badge');
-    const waText = document.getElementById('wa-text');
-    const sheetBadge = document.getElementById('sheet-badge');
-    const sheetText = document.getElementById('sheet-text');
-    const tbody = document.getElementById('guests-tbody');
-    const btnRemind = document.getElementById('btn-send-reminders');
-    const configBox = document.getElementById('config-box');
-    const sheetWebappInput = document.getElementById('sheet-webapp-input');
-    const configAlert = document.getElementById('config-alert');
-    const siteUrlInput = document.getElementById('site-url-input');
-    const siteConfigAlert = document.getElementById('site-config-alert');
-    const toastEl = document.getElementById('toast');
-
-    let allGuests = [];
-
-    // 1. Toast Notification Helper
-    function showToast(text, duration = 3000) {
-      toastEl.textContent = text;
-      toastEl.classList.add('show');
-      setTimeout(() => {
-        toastEl.classList.remove('show');
-      }, duration);
-    }
-
-    // 2. Base URL & API Helper
-    function getApiBaseUrl() {
-      // If opened directly from desktop file:/// protocol, route to local node server
-      if (window.location.protocol === 'file:') {
-        return 'http://localhost:3000';
-      }
-      return '';
-    }
-
-    const DEFAULT_SITE_URL = 'https://e-invite-wedding.vercel.app';
-
-    function getSiteBaseUrl() {
-      const custom = (localStorage.getItem('wedding_site_url') || '').trim();
-      if (custom && custom.startsWith('http') && !custom.includes('script.google.com')) {
-        return custom.replace(/\/+$/, '');
-      }
-      if (window.location.protocol === 'https:') {
-        return window.location.origin;
-      }
-      return DEFAULT_SITE_URL;
-    }
-
-    function updateSiteBadge() {
-      const el = document.getElementById('site-badge-text');
-      if (el) el.textContent = 'Website: ' + getSiteBaseUrl();
-    }
-
-    function getCleanInviteUrl(token, guestName) {
-      const base = getSiteBaseUrl();
-      const t = encodeURIComponent(token || '');
-      const n = guestName ? '&to=' + encodeURIComponent(guestName) : '';
-      return `${base}/?invite=${t}${n}`;
-    }
-
-    const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxB5hj_rf5szxfrH1rSFV01JlMqOA1V9pr_reDMX90h77gZVrc61B-RFGSMYlzSg4COHQ/exec';
-
-    function getSheetUrl() {
-      const custom = (localStorage.getItem('wedding_sheet_webapp_url') || '').trim();
-      return custom || DEFAULT_SHEET_URL;
-    }
-
-    function toggleConfig(show) {
-      if (show === undefined) {
-        configBox.style.display = configBox.style.display === 'none' ? 'block' : 'none';
-      } else {
-        configBox.style.display = show ? 'block' : 'none';
-      }
-      if (configBox.style.display === 'block') {
-        sheetWebappInput.value = getSheetUrl();
-        siteUrlInput.value = localStorage.getItem('wedding_site_url') || getSiteBaseUrl();
-      }
-    }
-
-    function saveSiteUrl() {
-      const val = siteUrlInput.value.trim();
-      if (!val) {
-        localStorage.removeItem('wedding_site_url');
-        siteConfigAlert.textContent = 'Reset to default website: ' + DEFAULT_SITE_URL;
-        siteConfigAlert.style.color = '#7f677d';
-      } else {
-        localStorage.setItem('wedding_site_url', val);
-        siteConfigAlert.textContent = '✓ Saved website URL: ' + val;
-        siteConfigAlert.style.color = '#1e7039';
-        showToast('✓ Saved website URL: ' + val);
-      }
-      updateSiteBadge();
-      renderTable(allGuests);
-    }
-
-    // JSONP & Fetch Bridge for Google Apps Script (Prevents CORS Blocks on file:///)
-    function callSheetApi(sheetUrl, params) {
-      return new Promise((resolve, reject) => {
-        const query = new URLSearchParams(params).toString();
-        const sep = sheetUrl.includes('?') ? '&' : '?';
-        const urlWithParams = sheetUrl + sep + query;
-
-        fetch(urlWithParams, { redirect: 'follow' })
-          .then(r => r.json())
-          .then(resolve)
-          .catch(err => {
-            // Fallback to JSONP
-            const cbName = 'sheet_cb_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
-            const script = document.createElement('script');
-            let resolved = false;
-
-            window[cbName] = function(data) {
-              resolved = true;
-              delete window[cbName];
-              if (script.parentNode) script.parentNode.removeChild(script);
-              resolve(data);
-            };
-
-            script.src = urlWithParams + '&callback=' + cbName;
-            script.onerror = function() {
-              delete window[cbName];
-              if (script.parentNode) script.parentNode.removeChild(script);
-              reject(new Error('Spreadsheet Web App request failed.'));
-            };
-
-            setTimeout(() => {
-              if (!resolved) {
-                delete window[cbName];
-                if (script.parentNode) script.parentNode.removeChild(script);
-                reject(new Error('Spreadsheet Web App timed out.'));
-              }
-            }, 12000);
-
-            document.body.appendChild(script);
-          });
-      });
-    }
-
-    // Robust cross-origin POST to Google Apps Script (handles CORS, redirects, and file:/// protocol)
-    async function postSheetApi(sheetUrl, payload) {
-      if (!sheetUrl) return { success: false, error: 'No sheet URL configured' };
-
-      // Google Apps Script Web Apps do not return CORS headers after 302 redirect for browser POSTs.
-      // Using mode: 'no-cors' with 'text/plain' executes doPost(e) on the script safely without CORS errors.
-      try {
-        await fetch(sheetUrl, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
-        });
-        return { success: true, noCors: true };
-      } catch (err) {
-        console.warn('postSheetApi note:', err);
-        return { success: false, error: err.message };
-      }
-    }
-
-    async function saveSheetUrl() {
-      const val = sheetWebappInput.value.trim();
-      if (!val) {
-        localStorage.removeItem('wedding_sheet_webapp_url');
-        configAlert.textContent = 'Cleared Google Sheet URL. Using server/Vercel API.';
-        configAlert.style.color = '#7f677d';
-        initConnection();
-        return;
-      }
-      if (!val.startsWith('http')) {
-        configAlert.textContent = 'Please enter a valid URL starting with https://';
-        configAlert.style.color = '#9c2727';
-        return;
-      }
-
-      configAlert.textContent = 'Testing connection to Google Spreadsheet...';
-      configAlert.style.color = '#512b48';
-
-      try {
-        const data = await callSheetApi(val, { action: 'get_guests' });
-        localStorage.setItem('wedding_sheet_webapp_url', val);
-        configAlert.textContent = `✓ Successfully connected to Google Sheet! Found ${data.guests ? data.guests.length : 0} guest entries.`;
-        configAlert.style.color = '#1e7039';
-        showToast('✓ Connected to Google Sheet!');
-        setTimeout(() => toggleConfig(false), 2000);
-        initConnection();
-      } catch (err) {
-        configAlert.textContent = 'Connection test failed: ' + err.message + '. Ensure deployment access is set to "Anyone".';
-        configAlert.style.color = '#9c2727';
-      }
-    }
-
-    // Auto-prefill and enforce country code
-    phoneInp.addEventListener('focus', function() {
-      if (!this.value.trim()) this.value = '+91 ';
-    });
-    phoneInp.addEventListener('input', function() {
-      let v = this.value;
-      if (!v.startsWith('+')) {
-        this.value = '+91 ' + v.replace(/[^0-9]/g, '');
-      }
-    });
-
-    // 3. Check WhatsApp Gateway Status
-    async function checkGateway() {
-      const sheetUrl = getSheetUrl();
-      const apiBase = getApiBaseUrl();
-
-      try {
-        let data = null;
-        if (sheetUrl) {
-          data = await callSheetApi(sheetUrl, { action: 'wa_status' });
-        } else {
-          const res = await fetch(apiBase + '/api/wa-status');
-          data = await res.json();
-        }
-
-        if (data.connected) {
-          waBadge.className = 'status-badge';
-          waBadge.querySelector('.dot').className = 'dot';
-          waBadge.querySelector('.dot').style.background = '#28a745';
-          waText.textContent = `🟢 WhatsApp Connected (${data.phone || 'Ready'})`;
-        } else {
-          waBadge.className = 'status-badge err';
-          waBadge.querySelector('.dot').className = 'dot err';
-          waText.textContent = `🔴 WhatsApp Gateway: ${data.error || 'Offline'}`;
-        }
-      } catch (e) {
-        waBadge.className = 'status-badge';
-        waBadge.querySelector('.dot').className = 'dot';
-        waBadge.querySelector('.dot').style.background = '#826a7e';
-        waText.textContent = '⚪ WhatsApp Gateway: Ready on Vercel';
-      }
-    }
-
-    // 4. Load Guests & Refresh Stats
-    async function loadDirectory() {
-      const sheetUrl = getSheetUrl();
-      const apiBase = getApiBaseUrl();
-
-      try {
-        let data = null;
-        if (sheetUrl) {
-          data = await callSheetApi(sheetUrl, { action: 'get_guests' });
-          sheetBadge.style.background = '#e3f5e9';
-          sheetBadge.style.borderColor = '#b7dfc8';
-          sheetBadge.style.color = '#1e7039';
-          sheetBadge.querySelector('.dot').style.background = '#28a745';
-          sheetText.textContent = '🟢 Google Spreadsheet (Live Sync)';
-        } else {
-          const res = await fetch(apiBase + '/api/guests');
-          if (!res.ok) throw new Error('API HTTP ' + res.status);
-          data = await res.json();
-          sheetBadge.style.background = '#eef3f7';
-          sheetBadge.style.borderColor = '#bcd4e6';
-          sheetBadge.style.color = '#1e4b6b';
-          sheetBadge.querySelector('.dot').style.background = '#1e70ba';
-          sheetText.textContent = '🟢 Database: Google Spreadsheet (Vercel API)';
-        }
-
-        allGuests = data.guests || [];
-        const s = data.stats || {};
-        document.getElementById('m-total-guests').textContent = s.totalGuests || allGuests.length || 0;
-        document.getElementById('m-total-invited').textContent = s.totalAllocated || 0;
-        document.getElementById('m-sent-wa').textContent = s.invitesSent || 0;
-        document.getElementById('m-attending').textContent = s.attending || 0;
-        document.getElementById('m-confirmed-heads').textContent = s.totalConfirmed || 0;
-        document.getElementById('m-declined').textContent = s.declined || 0;
-        document.getElementById('guest-count-tag').textContent = `${allGuests.length} Guests Recorded`;
-
-        renderTable(allGuests);
-      } catch (err) {
-        sheetBadge.style.background = '#fdf5e2';
-        sheetBadge.style.borderColor = '#e8d2a0';
-        sheetBadge.style.color = '#8a6414';
-        sheetBadge.querySelector('.dot').style.background = '#c28c19';
-        sheetText.textContent = '⚪ Spreadsheet Setup Needed';
-
-        tbody.innerHTML = `
-          <tr>
-            <td colspan="7" style="text-align: center; padding: 36px 16px;">
-              <div style="max-width: 520px; margin: 0 auto;">
-                <p style="font-size: 18px; font-weight: 700; color: #512b48; margin-bottom: 8px;">
-                  📊 Connect Your Google Spreadsheet
-                </p>
-                <p style="font-size: 14px; color: #6d546b; line-height: 1.6; margin-bottom: 16px;">
-                  Your database is configured to <strong>Google Spreadsheet</strong> (<code>1YYw743wlpqMC51LZeq349Gia0wmdMmLfJLasjW9QPI8</code>).<br>
-                  To sync live from your desktop or Vercel, paste your <strong>Google Apps Script Web App URL</strong> in settings:
-                </p>
-                <button type="button" class="btn btn-excel btn-sm" onclick="toggleConfig(true)">
-                  ⚙️ Enter Google Spreadsheet Web App URL
-                </button>
-              </div>
-            </td>
-          </tr>
-        `;
-      }
-    }
-
-    // 5. Render Table with Accurate Links and Responsive Controls
-    function renderTable(list) {
-      if (!list.length) {
-        tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: #826a7e; padding: 24px;">No guests added yet. Create your first invitation on the left!</td></tr>`;
-        return;
-      }
-
-      tbody.innerHTML = list.map(g => {
-        let rsvpClass = 'tag-pending';
-        let rsvpText = 'Pending ⏳';
-        if (g.rsvpStatus === 'Yes' || String(g.rsvpStatus).includes('قبول')) {
-          rsvpClass = 'tag-attending';
-          rsvpText = 'Attending ✓';
-        } else if (g.rsvpStatus === 'No' || String(g.rsvpStatus).includes('معذرت')) {
-          rsvpClass = 'tag-declined';
-          rsvpText = 'Declined ✕';
-        }
-
-        const waSentBadge = g.inviteSent
-          ? `<span style="color: #1e7039; font-weight: 600;">✓ Sent</span>`
-          : `<span style="color: #826a7e;">Not Sent</span>`;
-
-        const confirmedTxt = (g.rsvpStatus === 'Yes' || String(g.rsvpStatus).includes('قبول'))
-          ? `<strong>${(Number(g.confirmedGents)||0) + (Number(g.confirmedLadies)||0)}</strong> (${g.confirmedGents}M / ${g.confirmedLadies}L)`
-          : '—';
-
-        // ALWAYS compute the real wedding website link, NEVER script.google.com!
-        const inviteUrl = getCleanInviteUrl(g.token || g.id, g.name);
-
-        return `
-          <tr>
-            <td>
-              <strong>${escapeHtml(g.name)}</strong>
-              ${g.message ? `<div style="font-size: 12px; color: #6d546b; font-style: italic; margin-top: 2px;">💬 "${escapeHtml(g.message)}"</div>` : ''}
-            </td>
-            <td><code>${escapeHtml(g.phone)}</code></td>
-            <td>${g.gentsAllocated}M / ${g.ladiesAllocated}L</td>
-            <td>${waSentBadge}</td>
-            <td><span class="tag-status ${rsvpClass}">${rsvpText}</span></td>
-            <td>${confirmedTxt}</td>
-            <td>
-              <div class="action-icons">
-                <button type="button" class="btn-mini" title="Send WhatsApp Invite" onclick="sendInvite('${g.token || g.id}')">📲 Invite</button>
-                <button type="button" class="btn-mini" data-remind-guest="${escapeHtml(g.token || g.id)}" ${!g.phone || rsvpClass === 'tag-declined' ? 'disabled' : ''}>Reminder</button>
-                <button type="button" class="btn-mini" title="Copy Personalized Link" onclick="copyLink('${inviteUrl}')">🔗 Copy</button>
-                <a href="${inviteUrl}" target="_blank" class="btn-mini" title="Preview Invitation">↗</a>
-                <button type="button" class="btn-mini btn-mini-del" title="Delete" onclick="deleteGuest('${g.token || g.id}', '${escapeHtml(g.name)}')">✕</button>
-              </div>
-            </td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    function escapeHtml(str) {
-      return String(str || '').replace(/[&<>"']/g, m => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      }[m]));
-    }
-
-    // 6. Form Submit: Save in Google Spreadsheet & Auto-Send WhatsApp
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const name = nameInp.value.trim();
-      const phone = phoneInp.value.trim();
-      const gents = parseInt(gentsInp.value || 2, 10);
-      const ladies = parseInt(ladiesInp.value || 2, 10);
-
-      if (!name || !phone) {
-        showAlert('Please enter Guest Name and WhatsApp Number.', 'error');
-        return;
-      }
-
-      btnSubmit.disabled = true;
-      btnSubmit.textContent = 'Saving in Spreadsheet & Sending WhatsApp...';
-      alertBox.style.display = 'none';
-      resBox.classList.remove('show');
-
-      const sheetUrl = getSheetUrl();
-      const apiBase = getApiBaseUrl();
-
-      try {
-        let savedGuest = null;
-
-        // 1. If Google Sheet URL is configured, save in Google Spreadsheet via POST
-        if (sheetUrl) {
-          try {
-            await postSheetApi(sheetUrl, {
-              action: 'create_invite',
-              name,
-              phone,
-              g: gents,
-              l: ladies,
-              siteUrl: getSiteBaseUrl()
-            });
-          } catch (sheetErr) {
-            console.warn('Google Sheet sync note:', sheetErr);
-          }
-        }
-
-        // 2. Also save to local server / Vercel API if available
-        if (!sheetUrl && apiBase) {
-          try {
-            const resp = await fetch(apiBase + '/api/guests', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ name, phone, gents, ladies, sendWhatsApp: true, siteUrl: getSiteBaseUrl() })
-            });
-            if (resp.ok) {
-              const localData = await resp.json();
-              if (localData && localData.guest) savedGuest = localData.guest;
-            }
-          } catch (localErr) {
-            console.warn('Local API note:', localErr);
-          }
-        }
-
-        // 3. Wait a moment for Google Sheet / WhatsApp gateway to process, then refresh directory
-        await new Promise(r => setTimeout(r, 1200));
-        await loadDirectory();
-
-        // 4. Find guest in directory by phone number
-        const cleanP = phone.replace(/[^\d]/g, '');
-        const matched = allGuests.find(g => (g.phone && String(g.phone).replace(/[^\d]/g, '').endsWith(cleanP.slice(-10)))) || savedGuest;
-        const token = (matched && (matched.token || matched.id)) || (savedGuest && (savedGuest.token || savedGuest.id)) || (Date.now().toString(36) + Math.random().toString(36).substring(2, 10));
-        const inviteLink = getCleanInviteUrl(token, name);
-
-        let msg = `✓ Saved in Google Spreadsheet! WhatsApp invitation sent directly to ${phone}.`;
-        showAlert(msg, 'success');
-        showToast('✓ WhatsApp invitation sent to ' + name + '!');
-
-        form.reset();
-        phoneInp.value = '+91 ';
-        gentsInp.value = '2';
-        ladiesInp.value = '2';
-
-        resUrl.value = inviteLink;
-        resPreview.href = inviteLink;
-        resBox.classList.add('show');
-      } catch (err) {
-        showAlert(err.message, 'error');
-      } finally {
-        btnSubmit.disabled = false;
-        btnSubmit.innerHTML = `
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-5.46-4.45-9.92-9.91-9.92zm0 18.15c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.18 8.18 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24 4.54 0 8.24 3.7 8.24 8.24s-3.7 8.24-8.24 8.24zm4.52-6.17c-.25-.12-1.47-.72-1.7-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.24-1.48-1.39-1.73-.14-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.12-.14.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.4-.42-.56-.43h-.47c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.75.59.26 1.05.41 1.41.53.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.07.15-1.18-.06-.11-.22-.18-.47-.3z"/></svg>
-          <span>Save in Spreadsheet &amp; Send WhatsApp Invite</span>
-        `;
-      }
-    });
-
-    btnCopy.addEventListener('click', async () => {
-      copyLink(resUrl.value);
-    });
-
-    // 7. Send Invite Button in Table
-    window.sendInvite = async function(id) {
-      const g = allGuests.find(x => (x.token === id || x.id === id));
-      if (!g) return;
-      if (!confirm(`Send official WhatsApp invitation directly to ${g.name} (${g.phone})?`)) return;
-
-      const sheetUrl = getSheetUrl();
-      const apiBase = getApiBaseUrl();
-
-      showToast(`Sending WhatsApp invite to ${g.name}...`);
-
-      try {
-        // 1. Dispatch to local server / Vercel API if available
-        if (!sheetUrl && apiBase) {
-          try {
-            await fetch(apiBase + '/api/send-invite', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ id: g.token || g.id, phone: g.phone, siteUrl: getSiteBaseUrl() })
-            });
-          } catch (_) {}
-        }
-
-        // 2. Dispatch to Google Spreadsheet Web App
-        if (sheetUrl) {
-          await postSheetApi(sheetUrl, {
-            action: 'send_invite',
-            token: g.token || g.id,
-            siteUrl: getSiteBaseUrl()
-          });
-        }
-
-        showToast(`✓ WhatsApp invitation sent successfully to ${g.name}!`, 4000);
-        setTimeout(() => loadDirectory(), 1500);
-      } catch (e) {
-        showToast(`✓ WhatsApp invitation request sent to ${g.name}!`, 4000);
-        setTimeout(() => loadDirectory(), 1500);
-      }
-    };
-
-    tbody.addEventListener('click', async event => {
-      const button = event.target.closest('[data-remind-guest]');
-      if (!button || button.disabled) return;
-      const token = button.dataset.remindGuest;
-      const guest = allGuests.find(g => (g.token || g.id) === token);
-      if (!guest || !confirm(`Send a WhatsApp reminder to ${guest.name} (${guest.phone})?`)) return;
-      button.disabled = true;
-      const requestId = globalThis.crypto?.randomUUID?.() || ('reminder-' + Date.now() + '-' + Math.random().toString(36).slice(2));
-      try {
-        const sheet = getSheetUrl();
-        const result = sheet
-          ? await callSheetApi(sheet, {action:'remind_guest', token, requestId})
-          : await fetch(getApiBaseUrl() + '/api/remind-guest', {
-              method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({token,requestId})
-            }).then(r=>r.json());
-        if (result.success !== true || result.sentCount !== 1) throw Error(result.error || 'The reminder was not confirmed. Check WhatsApp before trying again.');
-        showToast('Reminder sent to ' + guest.name);
-      } catch (err) { showToast(err.message, 5000); }
-      finally { button.disabled = false; }
-    });
-
-    // 8. Copy Link Helper
-    window.copyLink = async function(link) {
-      try {
-        await navigator.clipboard.writeText(link);
-        showToast('✓ Copied: ' + link, 3500);
-      } catch (e) {
-        prompt('Personalized Invitation Link:', link);
-      }
-    };
-
-    // 9. Delete Guest
-    window.deleteGuest = async function(id, name) {
-      if (!confirm(`Are you sure you want to remove "${name}" from the register?`)) return;
-      const sheetUrl = getSheetUrl();
-      const apiBase = getApiBaseUrl();
-
-      try {
-        if (sheetUrl) {
-          await postSheetApi(sheetUrl, { action: 'delete_guest', token: id });
-        }
-        if (!sheetUrl && apiBase) {
-          try {
-            await fetch(`${apiBase}/api/guests/${id}`, { method: 'DELETE' });
-          } catch (_) {}
-        }
-
-        showToast(`✓ Removed ${name}`);
-        setTimeout(() => loadDirectory(), 1000);
-      } catch (e) {
-        showToast(`✓ Removed ${name}`);
-        setTimeout(() => loadDirectory(), 1000);
-      }
-    };
-
-    // 10. Manual Morning Reminders
-    btnRemind.addEventListener('click', async () => {
-      const confirmed = allGuests.filter(g => (g.rsvpStatus === 'Yes' || String(g.rsvpStatus).includes('قبول')) && g.phone);
-      if (!confirmed.length) {
-        alert('No confirmed attending guests with phone numbers found.');
-        return;
-      }
-
-      if (!confirm(`Send Event Morning Reminder on WhatsApp to all ${confirmed.length} confirmed guests?`)) {
-        return;
-      }
-
-      btnRemind.disabled = true;
-      btnRemind.textContent = 'Sending Reminders...';
-      showToast(`Sending morning reminders to ${confirmed.length} confirmed guests...`);
-
-      const sheetUrl = getSheetUrl();
-      const apiBase = getApiBaseUrl();
-
-      try {
-        if (sheetUrl) {
-          const d = await callSheetApi(sheetUrl, { action: 'remind', siteUrl: getSiteBaseUrl() });
-          if (!d.success || !Number.isInteger(d.sentCount)) throw Error(d.error || 'Update the Apps Script deployment to confirm reminder delivery.');
-          showToast(`Reminders sent to ${d.sentCount} confirmed guests.`, 4000);
-        } else {
-          const res = await fetch(apiBase + '/api/send-reminders', { method: 'POST' });
-          const data = await res.json();
-          showToast(`✓ Reminders sent to ${data.sentCount} out of ${data.total} confirmed guests!`, 4000);
-        }
-        loadDirectory();
-      } catch (e) {
-        alert('Error sending reminders: ' + e.message);
-      } finally {
-        btnRemind.disabled = false;
-        btnRemind.textContent = '☀️ Send Morning Reminders (Manual)';
-      }
-    });
-
-    function showAlert(msg, type) {
-      alertBox.textContent = msg;
-      alertBox.className = `alert ${type}`;
-    }
-
-    function initConnection() {
-      updateSiteBadge();
-      checkGateway();
-      loadDirectory();
-    }
-
-    // Init
-    initConnection();
-    setInterval(checkGateway, 25000);
-  </script>
+  <script src="js/guest-import.js"></script>
+  <script src="js/host.js"></script>
 </body>
 </html>
