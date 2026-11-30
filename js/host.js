@@ -32,7 +32,7 @@
   const siteConfigAlert = byId('site-config-alert');
   const toastEl = byId('toast');
 
-  const DEFAULT_SITE_URL = 'https://e-invite-wedding.vercel.app';
+  const DEFAULT_SITE_URL = 'https://qusai-zainab.vercel.app';
   const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxB5hj_rf5szxfrH1rSFV01JlMqOA1V9pr_reDMX90h77gZVrc61B-RFGSMYlzSg4COHQ/exec';
   const WEDDING_OVER_TS = Date.parse('2027-01-14T00:00:00+05:30');
 
@@ -542,14 +542,24 @@
           setCreateMode();
         } else {
           const waStatus = res.status || res.messageStatus || 'Sent';
-          showAlert(
-            alertBox,
-            waStatus === 'Failed'
-              ? `Saved "${name}", but WhatsApp delivery failed (${res.waResult?.error || 'check gateway'}). You can resend from the table.`
-              : `✓ Saved "${name}" & WhatsApp invitation sent to ${phone}!`,
-            waStatus === 'Failed' ? 'error' : 'success'
-          );
-          showToast(`✓ Invitation created for ${name}`);
+          const needsGsUpdate = Boolean(res.needsAppsScriptUpdate || res.sheetResult?.needsAppsScriptUpdate);
+          if (needsGsUpdate) {
+            showAlert(
+              alertBox,
+              `Saved "${name}" (${inviteLink}), but your Google Apps Script deployment is still on the old version (which sends the script.google.com link). Redeploy Wedding-RSVP.gs in Google Apps Script (Deploy → Manage deployments → New version).`,
+              'error'
+            );
+            showToast('Update Google Apps Script deployment to use the new invite message & link!', 6000);
+          } else {
+            showAlert(
+              alertBox,
+              waStatus === 'Failed'
+                ? `Saved "${name}", but WhatsApp delivery failed (${res.waResult?.error || 'check gateway'}). You can resend from the table.`
+                : `✓ Saved "${name}" & WhatsApp invitation sent to ${phone}!`,
+              waStatus === 'Failed' ? 'error' : 'success'
+            );
+            showToast(`✓ Invitation created for ${name}`);
+          }
           setCreateMode();
         }
 

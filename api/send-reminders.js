@@ -56,14 +56,9 @@ module.exports = async function handler(req, res) {
     const listResp = await fetch(`${webAppUrl}?action=get_guests`);
     const listData = await listResp.json();
     const confirmed = (listData.guests || []).filter(g => (g.rsvpStatus === 'Yes' || String(g.rsvpStatus).includes('قبول')) && g.phone);
-    const siteBase = (body.siteUrl || (req.headers.host ? `${req.headers['x-forwarded-proto'] || 'https'}://${req.headers.host}` : 'https://e-invite-wedding.vercel.app')).replace(/\/+$/, '');
-    const requestId = body.requestId || ('batch-rem-' + Date.now());
-    let sentCount = 0;
-    let failedCount = 0;
     for (const guest of confirmed) {
       try {
-        const link = `${siteBase}/?invite=${encodeURIComponent(guest.token || guest.id)}`;
-        await sendWhatsApp(guest.phone, reminderText(guest.name, link), `${guest.token || guest.id}:${requestId}`);
+        await sendWhatsApp(guest.phone, reminderText(guest.name), `${guest.token || guest.id}:${requestId}`);
         sentCount++;
       } catch {
         failedCount++;

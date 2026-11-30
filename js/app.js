@@ -315,8 +315,26 @@ function initRSVP() {
       const sheetWebapp = localStorage.getItem('wedding_sheet_webapp_url') || localStorage.getItem('wedding_sheet_url') || DEFAULT_SHEET_URL;
 
       try {
-        // 1. Direct Sync to Google Spreadsheet using text/plain no-cors (bypasses all CORS preflight blocks across all devices)
-        if (sheetWebapp) {
+        let savedViaApi = false;
+        // 1. Local / Vercel API backend sync first (if hosted on http/https)
+        if (window.location.protocol.startsWith('http')) {
+          try {
+            const endpoint = inviteToken ? '/api/guest' : '/api/rsvp';
+            const headers = { 'Content-Type': 'application/json' };
+            if (inviteToken) headers['Authorization'] = 'Bearer ' + inviteToken;
+            const apiResp = await fetch(endpoint, {
+              method: 'POST',
+              headers: headers,
+              body: JSON.stringify(payload)
+            });
+            if (apiResp.ok) savedViaApi = true;
+          } catch (apiErr) {
+            console.warn('API sync note:', apiErr);
+          }
+        }
+
+        // 2. Fallback to direct Google Spreadsheet sync (for file:// or if API unavailable)
+        if (!savedViaApi && sheetWebapp) {
           try {
             await fetch(sheetWebapp, {
               method: 'POST',
@@ -338,22 +356,6 @@ function initRSVP() {
           }
         }
 
-        // 2. Local / Vercel API backend sync (if hosted on web or local server)
-        if (window.location.protocol.startsWith('http')) {
-          try {
-            const endpoint = inviteToken ? '/api/guest' : '/api/rsvp';
-            const headers = { 'Content-Type': 'application/json' };
-            if (inviteToken) headers['Authorization'] = 'Bearer ' + inviteToken;
-            await fetch(endpoint, {
-              method: 'POST',
-              headers: headers,
-              body: JSON.stringify(payload)
-            });
-          } catch (apiErr) {
-            console.warn('API sync note:', apiErr);
-          }
-        }
-
         showStatus('✓ Shukran! Your RSVP has been confirmed with joy. A thank-you message has been sent to your WhatsApp.', true);
       } catch (err) {
         showStatus('✓ Shukran! Your RSVP has been recorded.', true);
@@ -369,7 +371,7 @@ function initAudio() {
   const audio = document.getElementById('wedding-audio');
   if (!audio) return;
 
-  const unlockEvents = ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown', 'wheel', 'scroll'];
+  const unlockEvents = ['pointerdown', 'pointerup', 'mousedown', 'touchstart', 'touchmove', 'touchend', 'click', 'keydown', 'wheel', 'scroll'];
 
   function isAudible() {
     return !audio.paused && !audio.ended && !audio.muted;

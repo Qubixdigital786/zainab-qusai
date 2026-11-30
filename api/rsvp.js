@@ -75,7 +75,8 @@ module.exports = async function handler(req, res) {
           gents: gents,
           ladies: ladies,
           message: message,
-          phone: phone ? '+' + phone : ''
+          phone: phone ? '+' + phone : '',
+          skipWhatsApp: true
         })
       });
       sheetResult = await resp.json();
@@ -86,7 +87,9 @@ module.exports = async function handler(req, res) {
 
   if (webAppUrl) {
     if (!sheetResult?.saved) return res.status(502).json({error:sheetResult?.error || 'RSVP could not be confirmed.'});
-    return res.status(200).json(sheetResult);
+    if (!sheetResult.skipWhatsAppAck) {
+      return res.status(200).json(sheetResult);
+    }
   }
   // Thank You WhatsApp Message
   let waResult = null;

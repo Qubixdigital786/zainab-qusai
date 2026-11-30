@@ -67,9 +67,7 @@ module.exports = async function handler(req, res) {
     if (!guest || !guest.phone) throw new Error('Guest or WhatsApp number not found.');
     if (guest.rsvpStatus === 'No') throw new Error('This guest has declined.');
 
-    const siteBase = (body.siteUrl || (req.headers.host ? `${req.headers['x-forwarded-proto'] || 'https'}://${req.headers.host}` : 'https://e-invite-wedding.vercel.app')).replace(/\/+$/, '');
-    const link = `${siteBase}/?invite=${encodeURIComponent(guest.token || guest.id)}`;
-    await sendWhatsApp(guest.phone, reminderText(guest.name, link), `${token}:${requestId}`);
+    await sendWhatsApp(guest.phone, reminderText(guest.name), `${token}:${requestId}`);
     return res.status(200).json({ success: true, sentCount: 1, status: 'Sent' });
   } catch (err) {
     return res.status(502).json({ success: false, error: err.message });

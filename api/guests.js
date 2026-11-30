@@ -92,7 +92,7 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ error: 'Guest name and WhatsApp number are required.' });
     }
 
-    const siteBase = (body.siteUrl || (req.headers.host ? `${req.headers['x-forwarded-proto'] || 'https'}://${req.headers.host}` : 'https://e-invite-wedding.vercel.app')).replace(/\/+$/, '');
+    const siteBase = (body.siteUrl || (req.headers.host ? `${req.headers['x-forwarded-proto'] || 'https'}://${req.headers.host}` : 'https://qusai-zainab.vercel.app')).replace(/\/+$/, '');
     const cleaned = cleanPhoneNumber(body.phone);
     const gents = Math.max(0, parseInt(body.gents ?? body.g ?? 2, 10));
     const ladies = Math.max(0, parseInt(body.ladies ?? body.l ?? 2, 10));
@@ -111,11 +111,14 @@ module.exports = async function handler(req, res) {
             phone: '+' + cleaned,
             g: gents,
             l: ladies,
-            siteUrl: siteBase
+            siteUrl: siteBase,
+            skipWhatsApp: true
           })
         });
         sheetResult = await resp.json();
-        if (sheetResult.url) {
+        if (sheetResult.token) {
+          inviteUrl = `${siteBase}/?invite=${encodeURIComponent(sheetResult.token)}`;
+        } else if (sheetResult.url) {
           const tokenMatch = sheetResult.url.match(/invite=([a-f0-9]+)/i);
           if (tokenMatch) {
             inviteUrl = `${siteBase}/?invite=${tokenMatch[1]}`;
@@ -127,8 +130,37 @@ module.exports = async function handler(req, res) {
     }
 
     if (webAppUrl) {
-      if (!sheetResult || sheetResult.error || !inviteUrl) return res.status(502).json({error:sheetResult?.error || 'Invitation could not be confirmed.'});
-      return res.status(200).json({success:true, url:inviteUrl, status: sheetResult.status || 'Sent', guest:{name:body.name.trim(),phone:'+'+cleaned,inviteUrl}, sheetResult});
+      if (!sheetResult || sheetResult.error || !inviteUrl) {
+        return res.status(502).json({ error: sheetResult?.error || 'Invitation could not be confirmed.' });
+      }
+      if (sheetResult.skipWhatsAppAck) {
+        const inviteMsg = invitationText(body.name.trim(), gents, ladies, inviteUrl);
+        let waResult = null;
+        let waStatus = 'Sent';
+        try {
+          waResult = await sendWhatsApp(cleaned, inviteMsg);
+        } catch (err) {
+          waResult = { error: err.message };
+          waStatus = 'Failed';
+        }
+        return res.status(200).json({
+          success: true,
+          url: inviteUrl,
+          status: waStatus,
+          guest: { name: body.name.trim(), phone: '+' + cleaned, gentsAllocated: gents, ladiesAllocated: ladies, inviteUrl },
+          waResult,
+          sheetResult
+        });
+      }
+      // Old Apps Script deployment executed create_invite without skipWhatsAppAck
+      return res.status(200).json({
+        success: true,
+        url: inviteUrl,
+        status: sheetResult.status || 'Sent',
+        needsAppsScriptUpdate: true,
+        guest: { name: body.name.trim(), phone: '+' + cleaned, gentsAllocated: gents, ladiesAllocated: ladies, inviteUrl },
+        sheetResult
+      });
     }
     if (!inviteUrl) {
       const fallbackToken = Math.random().toString(36).substring(2) + Date.now().toString(36);
