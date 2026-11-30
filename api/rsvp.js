@@ -34,7 +34,9 @@ async function sendWhatsApp(phone, text) {
   });
 
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.message || `WhatsApp gateway HTTP ${res.status}`);
+  if (!res.ok || data.success === false || data.error) {
+    throw new Error(data.message || data.error || `WhatsApp gateway HTTP ${res.status}`);
+  }
   return data;
 }
 
@@ -88,7 +90,7 @@ module.exports = async function handler(req, res) {
   if (webAppUrl) {
     if (!sheetResult?.saved) return res.status(502).json({error:sheetResult?.error || 'RSVP could not be confirmed.'});
     if (!sheetResult.skipWhatsAppAck) {
-      return res.status(200).json(sheetResult);
+      return res.status(200).json({ ...sheetResult, needsAppsScriptUpdate: true });
     }
   }
   // Thank You WhatsApp Message

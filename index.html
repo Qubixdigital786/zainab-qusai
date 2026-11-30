@@ -29,9 +29,13 @@
 <body>
   <a class="skip-link" href="#invitation-details">Skip to invitation details</a>
 
-  <audio id="wedding-audio" autoplay loop preload="auto">
+  <audio id="wedding-audio" autoplay loop preload="auto" playsinline webkit-playsinline>
     <source src="assets/wedding-audio.mp3" type="audio/mpeg">
   </audio>
+  <button type="button" id="audio-toggle" class="audio-toggle" aria-label="Play wedding music" title="Toggle wedding music" hidden>
+    <span class="audio-toggle__icon" aria-hidden="true">♪</span>
+    <span class="audio-toggle__label">Tap for music</span>
+  </button>
 
   <!-- Shared SVG Definitions (Gradients & Vector Masks) -->
   <svg class="svg-defs" aria-hidden="true" focusable="false" width="0" height="0">

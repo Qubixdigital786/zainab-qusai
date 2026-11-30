@@ -709,9 +709,10 @@ const server = http.createServer(async (req, res) => {
     saveGuestsAndExportExcel(guests);
 
     // Sync directly to Google Spreadsheet live database
+    let sheetResult = null;
     if (SHEET_WEBAPP_URL) {
       try {
-        await fetch(SHEET_WEBAPP_URL, {
+        const sheetResp = await fetch(SHEET_WEBAPP_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -722,17 +723,20 @@ const server = http.createServer(async (req, res) => {
             gents: gentsVal,
             ladies: ladiesVal,
             message: message,
-            phone: guest?.phone ? '+' + cleanPhoneNumber(guest.phone) : ''
+            phone: guest?.phone ? '+' + cleanPhoneNumber(guest.phone) : '',
+            skipWhatsApp: true
           })
         });
+        sheetResult = await sheetResp.json().catch(() => null);
       } catch (sheetErr) {
         console.warn('[Sheet-Sync] RSVP sync note:', sheetErr.message);
       }
     }
 
-    // Auto-send WhatsApp Thank You message
+    // Auto-send WhatsApp Thank You message (unless an older Apps Script deployment already sent it)
     let thankYouResult = null;
-    if (guest.phone) {
+    const sheetAlreadySent = Boolean(sheetResult && sheetResult.saved && !sheetResult.skipWhatsAppAck);
+    if (guest.phone && !sheetAlreadySent) {
       try {
         const tyMsg = getThankYouMessage(guest, attending, gentsVal, ladiesVal, message);
         thankYouResult = await sendWhatsAppMessage(guest.phone, tyMsg);
@@ -748,7 +752,8 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, {
       saved: true,
       revision: guest.revision,
-      thankYouSent: guest.thankYouSent,
+      thankYouSent: guest.thankYouSent || sheetAlreadySent,
+      needsAppsScriptUpdate: sheetAlreadySent || undefined,
       thankYouResult
     });
   }
