@@ -27,17 +27,12 @@ function invitationText(name, gents, ladies, link) {
   ].join('\n\n');
 }
 
-function reminderText(name, link) {
-  const parts = [
+function reminderText(name) {
+  return [
     greeting(name),
-    'A warm reminder for the wedding celebration of *Zainab weds Mulla Qusai*. ✨',
-    weddingDetails()
-  ];
-  if (link) {
-    parts.push(`📍 *Invitation & Venue Directions:*\n${link}`);
-  }
-  parts.push('We look forward to celebrating with you. Aap Zaroor Padharjo!');
-  return parts.join('\n\n');
+    'Just a gentle reminder for the wedding of *Zainab weds Mulla Qusai* on *Wednesday, 13th January 2027 at 7:15 PM* at *H.K Bethak*. ✨',
+    'We look forward to celebrating with you. Aap Zaroor Padharjo!'
+  ].join('\n\n');
 }
 
 function thankYouText(name, attending, gents, ladies) {

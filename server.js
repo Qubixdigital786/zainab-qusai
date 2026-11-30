@@ -403,7 +403,7 @@ async function sendGuestFollowup(token, thanks, requestId, scheduled = false) {
   }
   const dispatch = (async () => {
     if (thanks && !guest.attended) updateGuest(guest.token, current => { current.attended = true; });
-    const message = thanks ? postWeddingThankYouText(guest.name) : reminderText(guest.name, guest.inviteUrl);
+    const message = thanks ? postWeddingThankYouText(guest.name) : reminderText(guest.name);
     await sendWhatsAppMessage(guest.phone, message, dispatchKey);
     updateGuest(guest.token, current => {
       if (thanks) {

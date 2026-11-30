@@ -27,17 +27,12 @@ function invitationText(name, gents, ladies, link) {
   ].join('\n\n');
 }
 
-function reminderText(name, link) {
-  const parts = [
+function reminderText(name) {
+  return [
     greeting(name),
-    'A warm reminder for the wedding celebration of *Zainab weds Mulla Qusai*. ✨',
-    weddingDetails()
-  ];
-  if (link) {
-    parts.push(`📍 *Invitation & Venue Directions:*\n${link}`);
-  }
-  parts.push('We look forward to celebrating with you. Aap Zaroor Padharjo!');
-  return parts.join('\n\n');
+    'Just a gentle reminder for the wedding of *Zainab weds Mulla Qusai* on *Wednesday, 13th January 2027 at 7:15 PM* at *H.K Bethak*. ✨',
+    'We look forward to celebrating with you. Aap Zaroor Padharjo!'
+  ].join('\n\n');
 }
 
 function thankYouText(name, attending, gents, ladies) {
@@ -72,7 +67,7 @@ function postWeddingThankYouText(name) {
 // Paste into Code.gs in the wedding spreadsheet. See SETUP at the end.
 const WEDDING = {
   book: '1YYw743wlpqMC51LZeq349Gia0wmdMmLfJLasjW9QPI8',
-  siteUrl: 'https://e-invite-wedding.vercel.app', // Wedding Website URL (or localhost:3000)
+  siteUrl: 'https://qusai-zainab.vercel.app', // Wedding Website URL (or localhost:3000)
   artwork: '1Qa5k7v6zF4w87gLEiD_CVNalq_cDAj9t',
   gateway: 'http://72.60.96.183:2886',
   apiKey: 'owa_k1_c55d4ca25c4d0166369ecd94a1b9a971248329b93fb4fbf990c2b855ba11656e',
@@ -199,7 +194,7 @@ function getTargetSiteUrl_() {
   const prop = PropertiesService.getScriptProperties().getProperty('WEDDING_SITE_URL');
   if (prop && prop.trim() && !prop.includes('script.google.com')) return prop.trim().replace(/\/+$/, '');
   if (WEDDING.siteUrl && WEDDING.siteUrl.trim() && !WEDDING.siteUrl.includes('script.google.com')) return WEDDING.siteUrl.trim().replace(/\/+$/, '');
-  return 'https://e-invite-wedding.vercel.app';
+  return 'https://qusai-zainab.vercel.app';
 }
 
 function setWeddingSiteUrl_() {
@@ -340,6 +335,11 @@ function createWeddingInviteDirect(details) {
       row[COL.updated] = nowText_();
       const token = row[COL.token];
       const url = link_(token, name, siteUrlParam);
+      if (details.skipWhatsApp) {
+        row[COL.sent] = 'Sent';
+        writeRow_(sheet, idx, row);
+        return { url, token, status: 'Pending', updated: true, skipWhatsAppAck: true };
+      }
       const inviteMsg = invitationText(name, g, l, url);
       try {
         sendSingleMessage_(phone, inviteMsg);
@@ -352,21 +352,27 @@ function createWeddingInviteDirect(details) {
     const token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
     const url = link_(token, name, siteUrlParam);
     const row = [name, phone, g, l, 'Pending', '', '', '', '', nowText_(), '', '', '', token, 0, '[]', '', ''];
-    
+
+    if (details.skipWhatsApp) {
+      row[COL.sent] = 'Sent';
+      writeRow_(sheet, sheet.getLastRow() + 1, row);
+      return { url, token, status: 'Pending', skipWhatsAppAck: true };
+    }
+
     const inviteMsg = invitationText(name, g, l, url);
 
     addMessage_(row, 'sent', inviteMsg, 'invite');
     writeRow_(sheet, sheet.getLastRow() + 1, row);
-    
+
     // Attempt instant dispatch
     try {
       sendSingleMessage_(phone, inviteMsg);
       row[COL.sent] = 'Sent';
       row[COL.queue] = '[]';
       writeRow_(sheet, sheet.getLastRow(), row);
-      return { url, status: 'Sent via WhatsApp' };
+      return { url, token, status: 'Sent via WhatsApp' };
     } catch (e) {
-      return { url, status: 'Queued (Trigger will send)' };
+      return { url, token, status: 'Queued (Trigger will send)' };
     }
   });
 }
@@ -460,7 +466,7 @@ function sendManualMorningReminders_(interactive = true) {
   for (let i = 1; i < records.length; i++) {
     const row = records[i];
     if (row[COL.attending] === 'Yes' && row[COL.phone]) {
-      const reminder = reminderText(row[COL.name], link_(row[COL.token], row[COL.name]));
+      const reminder = reminderText(row[COL.name]);
 
       try {
         sendSingleMessage_(row[COL.phone], reminder);
@@ -586,7 +592,7 @@ function processWeddingMessages_() {
     if (!row[COL.token]) continue;
 
     if (isMorning && row[COL.attending] === 'Yes' && !row[COL.reminded]) {
-      const morningMsg = reminderText(row[COL.name], link_(row[COL.token], row[COL.name]));
+      const morningMsg = reminderText(row[COL.name]);
       addMessage_(row, 'reminded', morningMsg, 'morning');
     }
 
@@ -634,7 +640,8 @@ function doPost(e) {
         phone: data.phone,
         g: parseInt(data.g ?? data.gents ?? 2, 10),
         l: parseInt(data.l ?? data.ladies ?? 2, 10),
-        siteUrl: data.siteUrl || data.site_url || ''
+        siteUrl: data.siteUrl || data.site_url || '',
+        skipWhatsApp: Boolean(data.skipWhatsApp)
       });
       return output({ success: true, ...result });
     }
@@ -668,6 +675,11 @@ function doPost(e) {
       const token = data.token || data.id;
       const sheet = tab_();
       const { idx, row } = locate_(sheet, token);
+      if (data.skipWhatsApp) {
+        row[COL.sent] = 'Sent';
+        writeRow_(sheet, idx, row);
+        return output({ success: true, status: 'Sent', skipWhatsAppAck: true });
+      }
       const url = link_(row[COL.token], row[COL.name], data.siteUrl || '');
       const g = row[COL.g];
       const l = row[COL.l];
@@ -775,6 +787,14 @@ function doPost(e) {
 
       writeRow_(sheet, targetRow, guestFound);
 
+      if (data.skipWhatsApp) {
+        if (guestFound[COL.phone]) {
+          guestFound[COL.thanked] = 'Sent (' + nowText_() + ')';
+          writeRow_(sheet, targetRow, guestFound);
+        }
+        return output({ success: true, saved: true, revision: guestFound[COL.revision], phone: guestFound[COL.phone], skipWhatsAppAck: true });
+      }
+
       if (guestFound[COL.phone]) {
         try {
           sendSingleMessage_(guestFound[COL.phone], thankMsg);
@@ -790,6 +810,10 @@ function doPost(e) {
       const newPhone = data.phone ? phone_(data.phone) : '';
       const newRow = [name, newPhone, g, l, attending, name, g, l, note, nowText_(), 'Direct', 'Sent', '', newToken, 1, '[]', '', ''];
       sheet.appendRow(newRow);
+
+      if (data.skipWhatsApp) {
+        return output({ success: true, saved: true, revision: 1, phone: newPhone, skipWhatsAppAck: true });
+      }
 
       if (newPhone) {
         const thankMsg = thankYouText(name, attending === 'Yes', g, l);
@@ -894,7 +918,7 @@ function doGet(e) {
     };
     stats.totalConfirmed = stats.confirmedGents + stats.confirmedLadies;
 
-    return output({ guests, stats });
+    return output({ guests, stats, scriptVersion: 2 });
   }
 
   // 3. Read single guest for index.html RSVP
@@ -917,7 +941,7 @@ function doGet(e) {
         const cache = CacheService.getScriptCache();
         const key = 'reminder:' + row[COL.token] + ':' + p.requestId;
         if (!cache.get(key)) {
-          sendSingleMessage_(row[COL.phone], reminderText(row[COL.name], link_(row[COL.token], row[COL.name])));
+          sendSingleMessage_(row[COL.phone], reminderText(row[COL.name]));
           row[COL.reminded] = 'Sent (' + nowText_() + ')';
           writeRow_(tab_(), idx, row);
           cache.put(key, 'sent', 21600);
@@ -1019,5 +1043,5 @@ function doGet(e) {
   }
 
   // Default ping
-  return output({ status: 'active', message: 'Wedding Google Spreadsheet API is ready.' });
+  return output({ status: 'active', scriptVersion: 2, message: 'Wedding Google Spreadsheet API is ready.' });
 }
