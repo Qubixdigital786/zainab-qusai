@@ -64,4 +64,24 @@ function postWeddingThankYouText(name) {
   ].join('\n\n');
 }
 
-module.exports = { invitationText, reminderText, thankYouText, postWeddingThankYouText };
+const DEFAULT_SHEET_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbyHWMTczPqpbYYxEsYcLBo_VfbAN7EGwXzARqweFx8fUC6LMLB_IbosJnb0_P4OmkDdkQ/exec';
+const RETIRED_SHEET_ID = 'AKfycbxB5hj_rf5szxfrH1rSFV01JlMqOA1V9pr_reDMX90h77gZVrc61B-RFGSMYlzSg4COHQ';
+
+function resolveSheetWebAppUrl(overrideUrl) {
+  const candidates = [overrideUrl, process.env.GOOGLE_SHEET_WEBAPP_URL, DEFAULT_SHEET_WEBAPP_URL];
+  for (const candidate of candidates) {
+    const url = String(candidate || '').trim();
+    if (url && !url.includes(RETIRED_SHEET_ID)) return url;
+  }
+  return DEFAULT_SHEET_WEBAPP_URL;
+}
+
+module.exports = {
+  invitationText,
+  reminderText,
+  thankYouText,
+  postWeddingThankYouText,
+  DEFAULT_SHEET_WEBAPP_URL,
+  RETIRED_SHEET_ID,
+  resolveSheetWebAppUrl
+};

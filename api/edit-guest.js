@@ -1,4 +1,5 @@
-const SHEET_WEBAPP_URL = process.env.GOOGLE_SHEET_WEBAPP_URL || 'https://script.google.com/macros/s/AKfycbyHWMTczPqpbYYxEsYcLBo_VfbAN7EGwXzARqweFx8fUC6LMLB_IbosJnb0_P4OmkDdkQ/exec';
+const { resolveSheetWebAppUrl } = require('../wedding-messages');
+const SHEET_WEBAPP_URL = resolveSheetWebAppUrl();
 
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -10,7 +11,7 @@ module.exports = async function handler(req, res) {
   const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
   if (!body.token) return res.status(400).json({ error: 'Guest token is required.' });
 
-  const webAppUrl = req.headers['x-sheet-url'] || SHEET_WEBAPP_URL;
+  const webAppUrl = resolveSheetWebAppUrl(req.headers['x-sheet-url']);
   try {
     const url = new URL(webAppUrl);
     const params = new URLSearchParams({ action: 'edit_guest', token: body.token });

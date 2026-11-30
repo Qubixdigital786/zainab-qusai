@@ -1,4 +1,4 @@
-const { reminderText } = require('../wedding-messages');
+const { reminderText, resolveSheetWebAppUrl } = require('../wedding-messages');
 
 const WA_CONFIG = {
   baseUrl: (process.env.OPENWA_BASE_URL || 'http://72.60.96.183:2886').replace(/\/+$/, '') + '/api',
@@ -6,7 +6,7 @@ const WA_CONFIG = {
   instanceId: process.env.OPENWA_SESSION || 'e602dbbd-ac7e-42db-81f5-0a18bd7cb75f'
 };
 
-const SHEET_WEBAPP_URL = process.env.GOOGLE_SHEET_WEBAPP_URL || 'https://script.google.com/macros/s/AKfycbyHWMTczPqpbYYxEsYcLBo_VfbAN7EGwXzARqweFx8fUC6LMLB_IbosJnb0_P4OmkDdkQ/exec';
+const SHEET_WEBAPP_URL = resolveSheetWebAppUrl();
 
 function cleanPhoneNumber(phone) {
   let cleaned = String(phone || '').replace(/[^\d]/g, '');
@@ -43,7 +43,8 @@ module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Use POST.' });
 
   const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
-  const webAppUrl = req.headers['x-sheet-url'] || SHEET_WEBAPP_URL;
+  const requestId = body.requestId || ('batch-rem-' + Date.now());
+  const webAppUrl = resolveSheetWebAppUrl(req.headers['x-sheet-url']);
 
   try {
     const resp = await fetch(`${webAppUrl}?action=remind`);
@@ -56,6 +57,8 @@ module.exports = async function handler(req, res) {
     const listResp = await fetch(`${webAppUrl}?action=get_guests`);
     const listData = await listResp.json();
     const confirmed = (listData.guests || []).filter(g => (g.rsvpStatus === 'Yes' || String(g.rsvpStatus).includes('قبول')) && g.phone);
+    let sentCount = 0;
+    let failedCount = 0;
     for (const guest of confirmed) {
       try {
         await sendWhatsApp(guest.phone, reminderText(guest.name), `${guest.token || guest.id}:${requestId}`);

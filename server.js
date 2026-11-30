@@ -28,8 +28,10 @@ const WA_CONFIG = {
   instanceId: process.env.OPENWA_SESSION || 'e602dbbd-ac7e-42db-81f5-0a18bd7cb75f'
 };
 
+const {invitationText, reminderText, thankYouText, postWeddingThankYouText, resolveSheetWebAppUrl} = require('./wedding-messages');
+
 // Event Details
-const SHEET_WEBAPP_URL = process.env.GOOGLE_SHEET_WEBAPP_URL || 'https://script.google.com/macros/s/AKfycbyHWMTczPqpbYYxEsYcLBo_VfbAN7EGwXzARqweFx8fUC6LMLB_IbosJnb0_P4OmkDdkQ/exec';
+const SHEET_WEBAPP_URL = resolveSheetWebAppUrl();
 
 const EVENT_INFO = {
   dateEn: 'Wednesday, 13th January 2027',
@@ -368,7 +370,6 @@ async function checkWhatsAppStatus() {
   }
 }
 
-const {invitationText, reminderText, thankYouText, postWeddingThankYouText} = require('./wedding-messages');
 function getInvitationMessage(guest, host) {
   const base = host ? String(host).replace(/\/+$/, '') : '';
   const link = base ? `${base}/?invite=${guest.token}` : guest.inviteUrl;
@@ -736,10 +737,11 @@ const server = http.createServer(async (req, res) => {
     // Auto-send WhatsApp Thank You message (unless an older Apps Script deployment already sent it)
     let thankYouResult = null;
     const sheetAlreadySent = Boolean(sheetResult && sheetResult.saved && !sheetResult.skipWhatsAppAck);
-    if (guest.phone && !sheetAlreadySent) {
+    const targetPhone = guest.phone || (sheetResult?.phone ? cleanPhoneNumber(sheetResult.phone) : '');
+    if (targetPhone && !sheetAlreadySent) {
       try {
         const tyMsg = getThankYouMessage(guest, attending, gentsVal, ladiesVal, message);
-        thankYouResult = await sendWhatsAppMessage(guest.phone, tyMsg);
+        thankYouResult = await sendWhatsAppMessage(targetPhone, tyMsg);
         updateGuest(guest.token, current => {
           if (current.revision === guest.revision) current.thankYouSent = true;
         });

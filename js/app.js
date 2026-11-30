@@ -234,6 +234,22 @@ function initRSVP() {
   let inviteToken = params.token;
   let inviteRevision = null;
 
+  const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbyHWMTczPqpbYYxEsYcLBo_VfbAN7EGwXzARqweFx8fUC6LMLB_IbosJnb0_P4OmkDdkQ/exec';
+  const RETIRED_SHEET_ID = 'AKfycbxB5hj_rf5szxfrH1rSFV01JlMqOA1V9pr_reDMX90h77gZVrc61B-RFGSMYlzSg4COHQ';
+
+  function getSheetWebAppUrl() {
+    for (const key of ['wedding_sheet_webapp_url', 'wedding_sheet_url']) {
+      const val = (localStorage.getItem(key) || '').trim();
+      if (!val) continue;
+      if (val.includes(RETIRED_SHEET_ID)) {
+        localStorage.removeItem(key);
+        continue;
+      }
+      return val;
+    }
+    return DEFAULT_SHEET_URL;
+  }
+
   async function fetchGuestData() {
     if (!inviteToken) return;
     if (window.weddingAppsScriptInvite && window.google?.script?.run) {
@@ -256,9 +272,7 @@ function initRSVP() {
     }
 
     // 2. Direct Google Spreadsheet Web App query (works across all browsers, protocols, and file:///)
-    const DEFAULT_SHEET = 'https://script.google.com/macros/s/AKfycbyHWMTczPqpbYYxEsYcLBo_VfbAN7EGwXzARqweFx8fUC6LMLB_IbosJnb0_P4OmkDdkQ/exec';
-    const storedSheet = localStorage.getItem('wedding_sheet_webapp_url');
-    const sUrl = (storedSheet && !storedSheet.includes('AKfycbxB5hj_rf5szxfrH1rSFV01JlMqOA1V9pr_reDMX90h77gZVrc61B-RFGSMYlzSg4COHQ')) ? storedSheet : DEFAULT_SHEET;
+    const sUrl = getSheetWebAppUrl();
     if (sUrl) {
       try {
         const resp = await fetch(`${sUrl}?action=read_guest&token=${encodeURIComponent(inviteToken)}`);
@@ -323,9 +337,7 @@ function initRSVP() {
         token: inviteToken
       };
 
-      const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbyHWMTczPqpbYYxEsYcLBo_VfbAN7EGwXzARqweFx8fUC6LMLB_IbosJnb0_P4OmkDdkQ/exec';
-      const customSheet = localStorage.getItem('wedding_sheet_webapp_url') || localStorage.getItem('wedding_sheet_url');
-      const sheetWebapp = (customSheet && !customSheet.includes('AKfycbxB5hj_rf5szxfrH1rSFV01JlMqOA1V9pr_reDMX90h77gZVrc61B-RFGSMYlzSg4COHQ')) ? customSheet : DEFAULT_SHEET_URL;
+      const sheetWebapp = getSheetWebAppUrl();
 
       try {
         let savedViaApi = false;
@@ -340,7 +352,8 @@ function initRSVP() {
               headers: headers,
               body: JSON.stringify(payload)
             });
-            if (apiResp.ok) savedViaApi = true;
+            const apiData = await apiResp.json().catch(() => ({}));
+            if (apiResp.ok && apiData.saved !== false) savedViaApi = true;
           } catch (apiErr) {
             console.warn('API sync note:', apiErr);
           }
@@ -385,22 +398,50 @@ function initAudio() {
   if (!audio) return;
 
   // Only real user-activation events can unmute audio on iOS Safari & Android Chrome;
-  // touchstart/pointerdown/scroll would fail and interrupt muted pre-roll during a swipe.
+  // swipe-scrolls must not trigger unmuting or tear down listeners prematurely.
   const unlockEvents = ['click', 'touchend', 'pointerup', 'mouseup', 'keydown'];
   const autoRetryEvents = ['loadedmetadata', 'loadeddata', 'canplay', 'canplaythrough'];
 
   let audioUnlocked = false;
   let unmutedBlocked = false;
-  let listenersRemoved = false;
+  let listenersAttached = false;
+  let verifyTimer = null;
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let touchMoved = false;
 
   function isAudible() {
     return !audio.paused && !audio.ended && !audio.muted && audio.volume > 0;
   }
 
+  function attachUnlockListeners() {
+    if (listenersAttached) return;
+    listenersAttached = true;
+    unlockEvents.forEach(evt =>
+      window.addEventListener(evt, unlock, { capture: true, passive: true })
+    );
+  }
+
   function removeUnlockListeners() {
-    if (listenersRemoved) return;
-    listenersRemoved = true;
+    if (!listenersAttached) return;
+    listenersAttached = false;
     unlockEvents.forEach(evt => window.removeEventListener(evt, unlock, true));
+  }
+
+  function verifyAudiblePlayback() {
+    clearTimeout(verifyTimer);
+    verifyTimer = setTimeout(() => {
+      if (isAudible()) {
+        audioUnlocked = true;
+        unmutedBlocked = false;
+        removeUnlockListeners();
+      } else {
+        audioUnlocked = false;
+        unmutedBlocked = true;
+        attachUnlockListeners();
+        startMutedPreRoll();
+      }
+    }, 150);
   }
 
   // Start muted background playback when unmuted autoplay is blocked so audio unmutes with zero delay on first interaction
@@ -415,52 +456,85 @@ function initAudio() {
 
   function tryPlay(fromGesture = false) {
     if (!fromGesture && unmutedBlocked && !audio.paused) return;
+
     if (fromGesture) {
       unmutedBlocked = false;
-      audio.muted = false;
-      audio.volume = 1;
     }
 
-    if (isAudible()) {
-      audioUnlocked = true;
-      removeUnlockListeners();
-      return;
-    }
-
-    if (!fromGesture) {
-      audio.muted = false;
-      audio.volume = 1;
-    }
+    audio.muted = false;
+    audio.volume = 1;
 
     try {
       const p = audio.play();
       if (p && typeof p.then === 'function') {
         p.then(() => {
           if (isAudible()) {
-            audioUnlocked = true;
-            unmutedBlocked = false;
-            removeUnlockListeners();
+            verifyAudiblePlayback();
           } else if (!fromGesture) {
             unmutedBlocked = true;
             startMutedPreRoll();
+          } else {
+            attachUnlockListeners();
           }
         }).catch(() => {
+          audioUnlocked = false;
           unmutedBlocked = true;
+          attachUnlockListeners();
           startMutedPreRoll();
         });
+      } else if (isAudible()) {
+        verifyAudiblePlayback();
       }
     } catch (_) {
+      audioUnlocked = false;
       unmutedBlocked = true;
+      attachUnlockListeners();
       startMutedPreRoll();
     }
   }
 
-  function unlock() {
+  function unlock(event) {
+    if (event) {
+      if (event.type === 'touchend' && touchMoved) return;
+      if (event.type === 'pointerup' && event.pointerType === 'touch') return;
+    }
     tryPlay(true);
   }
 
+  window.addEventListener('touchstart', (e) => {
+    const t = e.touches && e.touches[0];
+    touchStartX = t ? t.clientX : 0;
+    touchStartY = t ? t.clientY : 0;
+    touchMoved = false;
+  }, { capture: true, passive: true });
+
+  window.addEventListener('touchmove', (e) => {
+    if (touchMoved) return;
+    const t = e.touches && e.touches[0];
+    if (!t) return;
+    if (Math.hypot(t.clientX - touchStartX, t.clientY - touchStartY) > 10) {
+      touchMoved = true;
+    }
+  }, { capture: true, passive: true });
+
+  audio.addEventListener('pause', () => {
+    if (audioUnlocked && !audio.ended) {
+      audioUnlocked = false;
+      attachUnlockListeners();
+    }
+  });
+
+  audio.addEventListener('volumechange', () => {
+    if (audioUnlocked && (audio.muted || audio.volume === 0)) {
+      audioUnlocked = false;
+      attachUnlockListeners();
+    }
+  });
+
   autoRetryEvents.forEach(evt => audio.addEventListener(evt, () => tryPlay(false), { once: true }));
-  window.addEventListener('pageshow', () => tryPlay(false));
+  window.addEventListener('pageshow', () => {
+    if (!audioUnlocked) tryPlay(false);
+  });
   window.addEventListener('focus', () => {
     if (!audioUnlocked) tryPlay(false);
   });
@@ -470,9 +544,7 @@ function initAudio() {
     }
   });
 
-  unlockEvents.forEach(evt =>
-    window.addEventListener(evt, unlock, { capture: true, passive: true })
-  );
+  attachUnlockListeners();
 
   // Attempt immediate unmuted autoplay as soon as script runs
   tryPlay(false);

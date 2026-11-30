@@ -1,4 +1,4 @@
-const {invitationText} = require('../wedding-messages');
+const {invitationText, resolveSheetWebAppUrl} = require('../wedding-messages');
 // Vercel Serverless Function: Guest Directory & Invitation Dispatcher
 const WA_CONFIG = {
   baseUrl: 'http://72.60.96.183:2886/api',
@@ -6,7 +6,7 @@ const WA_CONFIG = {
   instanceId: 'e602dbbd-ac7e-42db-81f5-0a18bd7cb75f'
 };
 
-const SHEET_WEBAPP_URL = process.env.GOOGLE_SHEET_WEBAPP_URL || 'https://script.google.com/macros/s/AKfycbyHWMTczPqpbYYxEsYcLBo_VfbAN7EGwXzARqweFx8fUC6LMLB_IbosJnb0_P4OmkDdkQ/exec';
+const SHEET_WEBAPP_URL = resolveSheetWebAppUrl();
 
 function cleanPhoneNumber(phone) {
   if (!phone) return '';
@@ -45,7 +45,7 @@ module.exports = async function handler(req, res) {
 
   if (req.method === 'OPTIONS') return res.status(200).end();
 
-  const webAppUrl = req.headers['x-sheet-url'] || SHEET_WEBAPP_URL;
+  const webAppUrl = resolveSheetWebAppUrl(req.headers['x-sheet-url']);
 
   // 1. GET: Fetch guests from Google Spreadsheet
   if (req.method === 'GET') {

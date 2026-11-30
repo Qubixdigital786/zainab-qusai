@@ -1,7 +1,8 @@
 // Vercel Serverless Function: Read Guest Data & Handle RSVP
 const rsvpHandler = require('./rsvp.js');
+const { resolveSheetWebAppUrl } = require('../wedding-messages');
 
-const SHEET_WEBAPP_URL = process.env.GOOGLE_SHEET_WEBAPP_URL || 'https://script.google.com/macros/s/AKfycbyHWMTczPqpbYYxEsYcLBo_VfbAN7EGwXzARqweFx8fUC6LMLB_IbosJnb0_P4OmkDdkQ/exec';
+const SHEET_WEBAPP_URL = resolveSheetWebAppUrl();
 
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -17,7 +18,7 @@ module.exports = async function handler(req, res) {
   if (req.method === 'GET') {
     const authHeader = req.headers['authorization'] || '';
     const token = authHeader.replace(/^Bearer\s+/i, '').trim() || (req.query && req.query.token) || '';
-    const webAppUrl = req.headers['x-sheet-url'] || SHEET_WEBAPP_URL;
+    const webAppUrl = resolveSheetWebAppUrl(req.headers['x-sheet-url']);
 
     if (webAppUrl && token) {
       try {

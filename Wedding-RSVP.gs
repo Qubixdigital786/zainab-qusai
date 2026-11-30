@@ -773,7 +773,7 @@ function doPost(e) {
     if (guestFound && targetRow) {
       if (guestFound[COL.attending] === attending && guestFound[COL.reply] === name &&
           guestFound[COL.rg] === g && guestFound[COL.rl] === l && String(guestFound[COL.note] || '') === note) {
-        return output({success:true, saved:true, revision:guestFound[COL.revision]});
+        return output({success:true, saved:true, revision:guestFound[COL.revision], phone:guestFound[COL.phone], skipWhatsAppAck:Boolean(data.skipWhatsApp)});
       }
       guestFound[COL.attending] = attending;
       guestFound[COL.reply] = name;
