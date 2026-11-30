@@ -397,7 +397,8 @@
 
       if (useSheetFallback) setSheetBadge('Database: Google Spreadsheet', 'sheet');
       else if (isLocalServer()) setSheetBadge('Database: Local Excel & JSON', 'local');
-      else setSheetBadge('Database: Google Spreadsheet (Live)', 'sheet');
+      else if (data.scriptVersion >= 2) setSheetBadge('Database: Google Spreadsheet (Updated)', 'local');
+      else setSheetBadge('⚠️ Apps Script Old Version (Redeploy Manage Deployments)', 'warn');
 
       renderTable(allGuests);
     } catch (err) {
