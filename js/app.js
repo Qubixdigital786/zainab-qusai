@@ -382,42 +382,17 @@ function initAudio() {
   const audio = document.getElementById('wedding-audio');
   if (!audio) return;
 
-  const toggleBtn = document.getElementById('audio-toggle');
   // Only real user-activation events can unmute audio on iOS Safari & Android Chrome;
   // touchstart/pointerdown/scroll would fail and interrupt muted pre-roll during a swipe.
   const unlockEvents = ['click', 'touchend', 'pointerup', 'mouseup', 'keydown'];
   const autoRetryEvents = ['loadedmetadata', 'loadeddata', 'canplay', 'canplaythrough'];
 
-  let userPaused = false;
   let audioUnlocked = false;
   let unmutedBlocked = false;
   let listenersRemoved = false;
 
   function isAudible() {
     return !audio.paused && !audio.ended && !audio.muted && audio.volume > 0;
-  }
-
-  function syncToggleUi() {
-    if (!toggleBtn) return;
-    if (!audioUnlocked && !unmutedBlocked && !userPaused && audio.paused) {
-      return;
-    }
-    toggleBtn.hidden = false;
-    if (isAudible()) {
-      toggleBtn.classList.add('is-playing');
-      toggleBtn.classList.remove('is-needs-gesture');
-      toggleBtn.setAttribute('aria-label', 'Mute wedding music');
-      toggleBtn.setAttribute('aria-pressed', 'true');
-    } else if (userPaused) {
-      toggleBtn.classList.remove('is-playing', 'is-needs-gesture');
-      toggleBtn.setAttribute('aria-label', 'Play wedding music');
-      toggleBtn.setAttribute('aria-pressed', 'false');
-    } else {
-      toggleBtn.classList.remove('is-playing');
-      toggleBtn.classList.add('is-needs-gesture');
-      toggleBtn.setAttribute('aria-label', 'Tap to enable wedding music');
-      toggleBtn.setAttribute('aria-pressed', 'false');
-    }
   }
 
   function removeUnlockListeners() {
@@ -428,7 +403,7 @@ function initAudio() {
 
   // Start muted background playback when unmuted autoplay is blocked so audio unmutes with zero delay on first interaction
   function startMutedPreRoll() {
-    if (userPaused || audioUnlocked || !audio.paused) return;
+    if (audioUnlocked || !audio.paused) return;
     audio.muted = true;
     try {
       const p = audio.play();
@@ -437,10 +412,8 @@ function initAudio() {
   }
 
   function tryPlay(fromGesture = false) {
-    if (userPaused && !fromGesture) return;
     if (!fromGesture && unmutedBlocked && !audio.paused) return;
     if (fromGesture) {
-      userPaused = false;
       unmutedBlocked = false;
       audio.muted = false;
       audio.volume = 1;
@@ -449,7 +422,6 @@ function initAudio() {
     if (isAudible()) {
       audioUnlocked = true;
       removeUnlockListeners();
-      syncToggleUi();
       return;
     }
 
@@ -470,49 +442,28 @@ function initAudio() {
             unmutedBlocked = true;
             startMutedPreRoll();
           }
-          syncToggleUi();
         }).catch(() => {
           unmutedBlocked = true;
           startMutedPreRoll();
-          syncToggleUi();
         });
       }
     } catch (_) {
       unmutedBlocked = true;
       startMutedPreRoll();
-      syncToggleUi();
     }
   }
 
-  function unlock(event) {
-    if (toggleBtn && event && toggleBtn.contains(event.target)) return;
+  function unlock() {
     tryPlay(true);
   }
 
-  if (toggleBtn) {
-    toggleBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (isAudible()) {
-        userPaused = true;
-        audio.pause();
-        syncToggleUi();
-      } else {
-        tryPlay(true);
-      }
-    });
-  }
-
   autoRetryEvents.forEach(evt => audio.addEventListener(evt, () => tryPlay(false), { once: true }));
-  audio.addEventListener('play', syncToggleUi);
-  audio.addEventListener('pause', syncToggleUi);
-  audio.addEventListener('volumechange', syncToggleUi);
-
   window.addEventListener('pageshow', () => tryPlay(false));
   window.addEventListener('focus', () => {
-    if (!audioUnlocked && !userPaused) tryPlay(false);
+    if (!audioUnlocked) tryPlay(false);
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && !audioUnlocked && !userPaused) {
+    if (document.visibilityState === 'visible' && !audioUnlocked) {
       tryPlay(false);
     }
   });
@@ -523,7 +474,6 @@ function initAudio() {
 
   // Attempt immediate unmuted autoplay as soon as script runs
   tryPlay(false);
-  syncToggleUi();
 }
 
 // Start audio setup immediately (before waiting for full DOMContentLoaded)
