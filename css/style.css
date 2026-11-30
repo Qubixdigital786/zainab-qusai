@@ -13,6 +13,14 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: 'Al-Kanz';
+  src: url('../fonts/Al-Kanz.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   /* Colors */
   --paper-beige: #f9e5cf;
@@ -92,6 +100,10 @@ a { color: inherit; text-decoration: none; }
   font-family: var(--f-lisan);
   line-height: 1.95;
   letter-spacing: 0.02em;
+}
+
+.al-kanz {
+  font-family: 'Al-Kanz', var(--f-lisan);
 }
 
 /* ---------- 4. Buttons ---------- */
