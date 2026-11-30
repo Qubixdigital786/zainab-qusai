@@ -372,10 +372,9 @@ function initAudio() {
   if (!audio) return;
 
   const toggleBtn = document.getElementById('audio-toggle');
-  const unlockEvents = [
-    'pointerdown', 'pointerup', 'mousedown', 'mouseup',
-    'touchstart', 'touchend', 'click', 'keydown', 'wheel', 'scroll'
-  ];
+  // Only real user-activation events can unmute audio on iOS Safari & Android Chrome;
+  // touchstart/pointerdown/scroll would fail and interrupt muted pre-roll during a swipe.
+  const unlockEvents = ['click', 'touchend', 'pointerup', 'mouseup', 'keydown'];
   const autoRetryEvents = ['loadedmetadata', 'loadeddata', 'canplay', 'canplaythrough'];
 
   let userPaused = false;
@@ -462,18 +461,14 @@ function initAudio() {
           }
           syncToggleUi();
         }).catch(() => {
-          if (!fromGesture) {
-            unmutedBlocked = true;
-            startMutedPreRoll();
-          }
+          unmutedBlocked = true;
+          startMutedPreRoll();
           syncToggleUi();
         });
       }
     } catch (_) {
-      if (!fromGesture) {
-        unmutedBlocked = true;
-        startMutedPreRoll();
-      }
+      unmutedBlocked = true;
+      startMutedPreRoll();
       syncToggleUi();
     }
   }
