@@ -17,13 +17,15 @@ function weddingDetails() {
 
 function invitationText(name, gents, ladies, link) {
   return [
-    greeting(name),
-    'With immense joy and heartfelt warmth, we invite you to celebrate the wedding of',
-    '💍 *Zainab weds Mulla Qusai*',
-    weddingDetails(),
-    `👥 *Invited Guests:*\n• Gents: ${gents}\n• Ladies: ${ladies}`,
+    `Dear *${cleanDisplayName(name)}*`,
+    '𝑳𝒊𝒌𝒆 𝒃𝒖𝒕𝒕𝒆𝒓𝒇𝒍𝒊𝒆𝒔 𝒔𝒑𝒓𝒆𝒂𝒅𝒊𝒏𝒈 𝒕𝒉𝒆𝒊𝒓 𝒘𝒊𝒏𝒈𝒔 𝒊𝒏𝒕𝒐 𝒂 𝒃𝒆𝒂𝒖𝒕𝒊𝒇𝒖𝒍 𝒏𝒆𝒘 𝒃𝒆𝒈𝒊𝒏𝒏𝒊𝒏𝒈, 𝒐𝒖𝒓 𝒉𝒆𝒂𝒓𝒕𝒔 𝒇𝒍𝒖𝒕𝒕𝒆𝒓 𝒘𝒊𝒕𝒉 𝒋𝒐𝒚 𝒂𝒔 𝒘𝒆 𝒊𝒏𝒗𝒊𝒕𝒆 𝒚𝒐𝒖 𝒕𝒐 𝒃𝒆 𝒂 𝒑𝒂𝒓𝒕 𝒐𝒇 𝒐𝒖𝒓 𝒔𝒑𝒆𝒄𝒊𝒂𝒍 𝒄𝒆𝒍𝒆𝒃𝒓𝒂𝒕𝒊𝒐𝒏. 🦋',
+    '👰♀*Zᴀɪɴᴀʙ Wᴇᴅꜱ Mᴜʟʟᴀ Qᴜꜱᴀɪ*🤵',
+    "🗓️Date: *13th January Wednesday '2027*",
+    `⭐ Invites:\n\n*Gents ( ${gents} )*\n\n*Ladies ( ${ladies} )*`,
     `✨ *Open your personal invitation & RSVP:*\n${link}`,
-    'Izan Qubool Kari Aap Zaroor Padharjo.\nShukran!'
+    '*From MURTAZA SHABBIR BHAI GHASIA & Family*✨\n+91 96876 28226',
+    'Izan Qubool Kari Aap Zaroor Padharjo. Shukran!',
+    '🪻*Kindly confirm your presence on RSVP*🪻'
   ].join('\n\n');
 }
 
