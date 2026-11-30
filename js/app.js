@@ -238,6 +238,13 @@ function initRSVP() {
   // Token-based guest data fetch (if invitation token present)
   let inviteToken = params.token;
   let inviteRevision = null;
+  let isSubmitting = false;
+  let lastSavedSignature = '';
+
+  function buildConfirmSignature(attendingVal, gVal, lVal, nameVal) {
+    const idPart = inviteToken || (params.phone || '').replace(/[^\d]/g, '');
+    return `${idPart}:${attendingVal}:${gVal}:${lVal}:${nameVal}`;
+  }
 
   const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbyHWMTczPqpbYYxEsYcLBo_VfbAN7EGwXzARqweFx8fUC6LMLB_IbosJnb0_P4OmkDdkQ/exec';
   const RETIRED_SHEET_ID = 'AKfycbxB5hj_rf5szxfrH1rSFV01JlMqOA1V9pr_reDMX90h77gZVrc61B-RFGSMYlzSg4COHQ';
@@ -315,6 +322,10 @@ function initRSVP() {
         }
         updateStepperButtons();
         if (guest.attendance) {
+          const loadedG = guest.attendance === 'No' ? 0 : Math.min(params.gents, Number(guest.rg) || 0);
+          const loadedL = guest.attendance === 'No' ? 0 : Math.min(params.ladies, Number(guest.rl) || 0);
+          const loadedName = (guest.reply_name || guest.name || '').trim();
+          lastSavedSignature = buildConfirmSignature(guest.attendance, loadedG, loadedL, loadedName);
           showStatus('Your previous RSVP is recorded below. You can update it anytime.', true);
         }
       }
@@ -325,6 +336,8 @@ function initRSVP() {
   if (form) {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (isSubmitting) return;
+      isSubmitting = true;
       if (submitBtn) {
         submitBtn.disabled = true;
         submitBtn.style.opacity = '0.75';
@@ -335,8 +348,10 @@ function initRSVP() {
       const attending = f.attending.value;
       const gentsVal = attending === 'No' ? 0 : Math.min(params.gents, parseInt(f.gents.value || 0, 10));
       const ladiesVal = attending === 'No' ? 0 : Math.min(params.ladies, parseInt(f.ladies.value || 0, 10));
+      const cleanName = (f.name.value || params.to).trim();
+      const currentSig = buildConfirmSignature(attending, gentsVal, ladiesVal, cleanName);
       const payload = {
-        name: (f.name.value || params.to).trim(),
+        name: cleanName,
         attending: attending,
         gents: gentsVal,
         ladies: ladiesVal,
@@ -344,7 +359,8 @@ function initRSVP() {
         revision: inviteRevision || 0,
         id: params.id,
         token: inviteToken,
-        phone: params.phone || ''
+        phone: params.phone || '',
+        lastSavedSignature: lastSavedSignature
       };
 
       const sheetWebapp = getSheetWebAppUrl();
@@ -353,6 +369,8 @@ function initRSVP() {
         let savedViaApi = false;
         // 1. Local / Vercel API backend sync first (if hosted on http/https)
         if (window.location.protocol.startsWith('http')) {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 9000);
           try {
             const endpoint = inviteToken ? '/api/guest' : '/api/rsvp';
             const headers = { 'Content-Type': 'application/json' };
@@ -360,12 +378,15 @@ function initRSVP() {
             const apiResp = await fetch(endpoint, {
               method: 'POST',
               headers: headers,
+              signal: controller.signal,
               body: JSON.stringify(payload)
             });
             const apiData = await apiResp.json().catch(() => ({}));
             if (apiResp.ok && apiData.saved !== false) savedViaApi = true;
           } catch (apiErr) {
             console.warn('API sync note:', apiErr);
+          } finally {
+            clearTimeout(timeoutId);
           }
         }
 
@@ -384,7 +405,8 @@ function initRSVP() {
                 gents: payload.gents,
                 ladies: payload.ladies,
                 message: payload.message,
-                phone: params.phone || ''
+                phone: params.phone || '',
+                skipWhatsApp: Boolean(lastSavedSignature && lastSavedSignature === currentSig)
               })
             });
           } catch (sheetErr) {
@@ -392,10 +414,12 @@ function initRSVP() {
           }
         }
 
+        lastSavedSignature = currentSig;
         showStatus('✓ Shukran! Your RSVP has been confirmed with joy. Confirmation sent to your WhatsApp ✨', true);
       } catch (err) {
         showStatus('✓ Shukran! Your RSVP has been recorded.', true);
       } finally {
+        isSubmitting = false;
         if (submitBtn) {
           submitBtn.disabled = false;
           submitBtn.style.opacity = '1';

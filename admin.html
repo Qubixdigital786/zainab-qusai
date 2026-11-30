@@ -640,7 +640,45 @@
         </div>
 
         <div id="guest-import"></div>
-        <p class="note-hint" style="margin: 12px 0">Mark guests who came as attended. Their wedding thank-you is scheduled for 14 January at 9 AM India time. You can also send it individually after the wedding.</p>
+        <div id="schedule-card" class="box-card" style="margin-top: 14px; background: #fffaf5; border: 1px solid #e6d8c9;">
+          <h3 style="margin: 0 0 8px; font-size: 16px; color: #512b48;">⏰ Automated Reminders &amp; Post-Wedding Thank-You Schedule</h3>
+          <p class="note-hint" style="margin: 0 0 12px;">
+            Messages are sent individually (never broadcast) with automatic anti-ban pacing (max 10 per 5 min, 4–8s delay between guests).
+          </p>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; align-items: end;">
+            <div>
+              <label for="sched-r1" style="font-size: 12px;">1st Reminder (~Half Month Left)</label>
+              <input type="date" id="sched-r1" value="2026-12-29">
+            </div>
+            <div>
+              <label for="sched-r2" style="font-size: 12px;">2nd Reminder (2–3 Days Left)</label>
+              <input type="date" id="sched-r2" value="2027-01-10">
+            </div>
+            <div>
+              <label for="sched-ty" style="font-size: 12px;">Post-Wedding Thank-You Date</label>
+              <input type="date" id="sched-ty" value="2027-01-14">
+            </div>
+            <div>
+              <label for="sched-hour" style="font-size: 12px;">Start Hour (IST)</label>
+              <select id="sched-hour">
+                <option value="8">8:00 AM</option>
+                <option value="9" selected>9:00 AM</option>
+                <option value="10">10:00 AM</option>
+                <option value="11">11:00 AM</option>
+                <option value="12">12:00 PM</option>
+              </select>
+            </div>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px;">
+            <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: normal; margin: 0; cursor: pointer;">
+              <input type="checkbox" id="sched-auto-confirmed" style="width: auto;">
+              Also send post-wedding thank-you to all RSVP-confirmed guests (even if not manually marked Attended)
+            </label>
+            <button type="button" class="btn btn-sm" id="btn-save-schedule" style="background: #512b48; color: #fff;">💾 Save Schedule</button>
+          </div>
+          <div id="schedule-status" class="alert" role="status" style="margin-top: 8px;"></div>
+        </div>
+        <p class="note-hint" style="margin: 12px 0">Mark guests who came as attended, or enable the checkbox above. Reminders run automatically on your two scheduled dates, and post-wedding thank-yous run automatically on your thank-you date.</p>
         <div id="action-status" class="alert" role="status"></div>
         <!-- Table with Scroll Containment -->
         <div class="table-wrapper">

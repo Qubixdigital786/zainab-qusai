@@ -479,6 +479,7 @@ function sendManualMorningReminders_(interactive = true) {
       const reminder = reminderText(row[COL.name]);
 
       try {
+        if (count > 0) Utilities.sleep(4500 + Math.floor(Math.random() * 3000));
         sendSingleMessage_(row[COL.phone], reminder);
         row[COL.reminded] = 'Sent (' + nowText_() + ')';
         count++;
@@ -506,6 +507,7 @@ function sendPostWeddingThankYous_(includeConfirmed, interactive) {
       const isConfirmed = includeConfirmed && row[COL.attending] === 'Yes';
       if (!alreadySent && row[COL.phone] && (isAttended || isConfirmed)) {
         try {
+          if (count > 0) Utilities.sleep(4500 + Math.floor(Math.random() * 3000));
           sendSingleMessage_(row[COL.phone], postWeddingThankYouText(row[COL.name]));
           row[COL.attended] = 'Yes';
           row[COL.postThanked] = 'Sent (' + nowText_() + ')';
@@ -578,59 +580,140 @@ function editGuestRecord_(data) {
   });
 }
 
+function getSchedule_() {
+  const props = PropertiesService.getScriptProperties();
+  return {
+    weddingDate: props.getProperty('WEDDING_DATE') || WEDDING.day,
+    reminder1Date: props.getProperty('REMINDER_1_DATE') || '2026-12-29',
+    reminder2Date: props.getProperty('REMINDER_2_DATE') || '2027-01-10',
+    thankYouDate: props.getProperty('THANK_YOU_DATE') || '2027-01-14',
+    sendHour: Number(props.getProperty('SEND_HOUR') || 9),
+    autoThankConfirmed: props.getProperty('AUTO_THANK_CONFIRMED') === 'true'
+  };
+}
+
+function saveSchedule_(data) {
+  const props = PropertiesService.getScriptProperties();
+  const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || '').trim());
+  if (isDate(data.reminder1Date)) props.setProperty('REMINDER_1_DATE', String(data.reminder1Date).trim());
+  if (isDate(data.reminder2Date)) props.setProperty('REMINDER_2_DATE', String(data.reminder2Date).trim());
+  if (isDate(data.thankYouDate)) props.setProperty('THANK_YOU_DATE', String(data.thankYouDate).trim());
+  if (data.sendHour !== undefined && !isNaN(Number(data.sendHour))) {
+    props.setProperty('SEND_HOUR', String(Math.max(0, Math.min(23, Number(data.sendHour)))));
+  }
+  if (typeof data.autoThankConfirmed === 'boolean' || data.autoThankConfirmed === 'true' || data.autoThankConfirmed === 'false') {
+    props.setProperty('AUTO_THANK_CONFIRMED', String(data.autoThankConfirmed === true || data.autoThankConfirmed === 'true'));
+  }
+  return { success: true, schedule: getSchedule_() };
+}
+
 function inMorning_(date) {
+  const sched = getSchedule_();
   const stamp = Utilities.formatDate(date, WEDDING.zone, 'yyyy-MM-dd HH');
-  return stamp.slice(0, 10) === WEDDING.day && +stamp.slice(-2) >= 7 && +stamp.slice(-2) < 12;
+  const today = stamp.slice(0, 10);
+  const hour = +stamp.slice(-2);
+  return (today >= sched.reminder1Date && today <= sched.weddingDate && hour >= sched.sendHour);
 }
 
 function inPostWeddingThanks_(date) {
+  const sched = getSchedule_();
   const stamp = Utilities.formatDate(date, WEDDING.zone, 'yyyy-MM-dd HH');
-  return stamp >= '2027-01-14 09';
+  const today = stamp.slice(0, 10);
+  const hour = +stamp.slice(-2);
+  return today > sched.thankYouDate || (today === sched.thankYouDate && hour >= sched.sendHour);
 }
 
 function processWeddingMessages_() {
-  const gateway = gateway_();
-  const end = Date.now() + 200000;
-  const sheet = tab_();
-  const date = new Date();
-  const isMorning = inMorning_(date);
-  const isPostThanks = inPostWeddingThanks_(date);
+  withLock_(() => {
+    const end = Date.now() + 220000;
+    const sheet = tab_();
+    const date = new Date();
+    const sched = getSchedule_();
+    const stamp = Utilities.formatDate(date, WEDDING.zone, 'yyyy-MM-dd HH');
+    const today = stamp.slice(0, 10);
+    const hour = +stamp.slice(-2);
 
-  const records = sheet.getDataRange().getValues();
-  for (let i = 1; i < records.length && Date.now() < end; i++) {
-    const row = records[i];
-    if (!row[COL.token]) continue;
+    const isR1Active = today >= sched.reminder1Date && today < sched.reminder2Date && hour >= sched.sendHour;
+    const isR2Active = today >= sched.reminder2Date && today <= sched.weddingDate && hour >= sched.sendHour;
+    const isPostThanks = inPostWeddingThanks_(date);
 
-    if (isMorning && row[COL.attending] === 'Yes' && !row[COL.reminded]) {
-      const morningMsg = reminderText(row[COL.name]);
-      addMessage_(row, 'reminded', morningMsg, 'morning');
-    }
+    const records = sheet.getDataRange().getValues();
+    let sentThisRun = 0;
+    const MAX_PER_RUN = 10; // Anti-ban cap: max 10 automated messages per 5-minute window
 
-    if (isPostThanks && (row[COL.attended] === 'Yes' || row[COL.attended] === true) && !row[COL.postThanked] && row[COL.phone]) {
-      addMessage_(row, 'postThanked', postWeddingThankYouText(row[COL.name]), 'wedding-thanks');
-    }
+    for (let i = 1; i < records.length && Date.now() < end && sentThisRun < MAX_PER_RUN; i++) {
+      const row = records[i];
+      if (!row[COL.token]) continue;
+      let dirty = false;
 
-    const queue = JSON.parse(row[COL.queue] || '[]');
-    if (!queue.length) continue;
-
-    const job = queue[0];
-    try {
-      const resCode = sendSingleMessage_(row[COL.phone], job.text);
-      if (resCode >= 200 && resCode < 300) {
-        queue.shift();
-        row[COL[job.type]] = 'Sent';
-      } else {
-        job.tries = (job.tries || 0) + 1;
-        row[COL[job.type]] = 'Retry pending (HTTP ' + resCode + ')';
+      // Discard stale reply jobs if confirmation was already sent via Vercel API
+      let queue = [];
+      try { queue = JSON.parse(row[COL.queue] || '[]'); } catch (_) { queue = []; }
+      if (queue.length && String(row[COL.thanked] || '').startsWith('Sent')) {
+        const filtered = queue.filter(j => !String(j.id || '').includes('-reply-'));
+        if (filtered.length !== queue.length) {
+          queue = filtered;
+          row[COL.queue] = JSON.stringify(queue);
+          dirty = true;
+        }
       }
-    } catch (e) {
-      job.tries = (job.tries || 0) + 1;
-      row[COL[job.type]] = 'Retry pending';
-    }
 
-    row[COL.queue] = JSON.stringify(queue);
-    writeRow_(sheet, i + 1, row);
-  }
+      const remStatus = String(row[COL.reminded] || '');
+      if (row[COL.attending] === 'Yes' && row[COL.phone]) {
+        if (isR1Active && !remStatus.includes('R1') && !remStatus.startsWith('Sent')) {
+          row[COL.queue] = JSON.stringify(queue);
+          addMessage_(row, 'reminded', reminderText(row[COL.name]), 'r1');
+          queue = JSON.parse(row[COL.queue] || '[]');
+          dirty = true;
+        } else if (isR2Active && !remStatus.includes('R2')) {
+          row[COL.queue] = JSON.stringify(queue);
+          addMessage_(row, 'reminded', reminderText(row[COL.name]), 'r2');
+          queue = JSON.parse(row[COL.queue] || '[]');
+          dirty = true;
+        }
+      }
+
+      const postStatus = String(row[COL.postThanked] || '');
+      const eligibleThanks = (row[COL.attended] === 'Yes' || row[COL.attended] === true || (sched.autoThankConfirmed && row[COL.attending] === 'Yes'));
+      if (isPostThanks && eligibleThanks && !postStatus.startsWith('Sent') && row[COL.phone]) {
+        row[COL.queue] = JSON.stringify(queue);
+        addMessage_(row, 'postThanked', postWeddingThankYouText(row[COL.name]), 'wedding-thanks');
+        queue = JSON.parse(row[COL.queue] || '[]');
+        dirty = true;
+      }
+
+      if (!queue.length) {
+        if (dirty) writeRow_(sheet, i + 1, row);
+        continue;
+      }
+
+      const job = queue[0];
+      try {
+        if (sentThisRun > 0) Utilities.sleep(4500 + Math.floor(Math.random() * 3500));
+        const resCode = sendSingleMessage_(row[COL.phone], job.text);
+        if (resCode >= 200 && resCode < 300) {
+          queue.shift();
+          sentThisRun++;
+          if (job.id && job.id.endsWith('-r1')) {
+            row[COL.reminded] = 'R1 Sent (' + nowText_() + ')';
+          } else if (job.id && job.id.endsWith('-r2')) {
+            row[COL.reminded] = (remStatus.includes('R1') ? 'R1 + ' : '') + 'R2 Sent (' + nowText_() + ')';
+          } else {
+            row[COL[job.type]] = 'Sent (' + nowText_() + ')';
+          }
+        } else {
+          job.tries = (job.tries || 0) + 1;
+          row[COL[job.type]] = 'Retry pending (HTTP ' + resCode + ')';
+        }
+      } catch (e) {
+        job.tries = (job.tries || 0) + 1;
+        row[COL[job.type]] = 'Retry pending';
+      }
+
+      row[COL.queue] = JSON.stringify(queue);
+      writeRow_(sheet, i + 1, row);
+    }
+  });
 }
 
 function doPost(e) {
@@ -732,106 +815,122 @@ function doPost(e) {
       return output(sendPostWeddingThankYous_(data.includeConfirmed === true, false));
     }
 
-    // Action 4: Save Guest RSVP
+    // Action 3e: Save automated reminder & thank-you schedule
+    if (data.action === 'save_schedule') {
+      return output(saveSchedule_(data));
+    }
+
+    // Action 4: Save Guest RSVP (locked + fast indexed lookup + dedup)
     const name = text_(data.name, 100, true);
     const attending = data.attending === 'No' ? 'No' : 'Yes';
     const note = text_(data.message || '', 1500, false);
     const token = data.token || '';
 
-    const sheet = tab_();
-    const records = sheet.getDataRange().getValues();
-    let guestFound = null;
-    let targetRow = 0;
+    return output(withLock_(() => {
+      const sheet = tab_();
+      let guestFound = null;
+      let targetRow = 0;
 
-    if (token) {
-      for (let i = 1; i < records.length; i++) {
-        if (records[i][COL.token] === token) {
-          guestFound = records[i];
-          targetRow = i + 1;
-          break;
-        }
-      }
-    }
-
-    if (!guestFound && data.phone) {
-      const cleanP = phone_(data.phone);
-      for (let i = 1; i < records.length; i++) {
-        if (records[i][COL.phone] === cleanP) {
-          guestFound = records[i];
-          targetRow = i + 1;
-          break;
-        }
-      }
-    }
-
-    if (!guestFound) {
-      for (let i = 1; i < records.length; i++) {
-        if (records[i][COL.name].toLowerCase() === name.toLowerCase()) {
-          guestFound = records[i];
-          targetRow = i + 1;
-          break;
-        }
-      }
-    }
-
-    const maxG = guestFound ? guestFound[COL.g] : 25;
-    const maxL = guestFound ? guestFound[COL.l] : 25;
-
-    // Strict clamping: Can only decrease or stay same, never increase
-    const g = attending === 'No' ? 0 : Math.min(maxG, Math.max(0, parseInt(data.gents || 0, 10)));
-    const l = attending === 'No' ? 0 : Math.min(maxL, Math.max(0, parseInt(data.ladies || 0, 10)));
-
-    if (guestFound && targetRow) {
-      if (guestFound[COL.attending] === attending && guestFound[COL.reply] === name &&
-          guestFound[COL.rg] === g && guestFound[COL.rl] === l && String(guestFound[COL.note] || '') === note) {
-        return output({success:true, saved:true, revision:guestFound[COL.revision], phone:guestFound[COL.phone], skipWhatsAppAck:Boolean(data.skipWhatsApp)});
-      }
-      guestFound[COL.attending] = attending;
-      guestFound[COL.reply] = name;
-      guestFound[COL.rg] = g;
-      guestFound[COL.rl] = l;
-      guestFound[COL.note] = note;
-      guestFound[COL.updated] = nowText_();
-      guestFound[COL.revision] = (guestFound[COL.revision] || 0) + 1;
-
-      if (data.skipWhatsApp) {
-        if (guestFound[COL.phone]) {
-          guestFound[COL.thanked] = 'Sent (' + nowText_() + ')';
-        }
-        writeRow_(sheet, targetRow, guestFound);
-        return output({ success: true, saved: true, revision: guestFound[COL.revision], phone: guestFound[COL.phone], skipWhatsAppAck: true });
-      }
-
-      const thankMsg = thankYouText(name, attending === 'Yes', g, l);
-      writeRow_(sheet, targetRow, guestFound);
-
-      if (guestFound[COL.phone]) {
+      if (token) {
         try {
-          sendSingleMessage_(guestFound[COL.phone], thankMsg);
-          guestFound[COL.thanked] = 'Sent (' + nowText_() + ')';
+          const found = locate_(sheet, token);
+          guestFound = found.row;
+          targetRow = found.idx;
+        } catch (_) {}
+      }
+
+      if (!guestFound) {
+        const records = sheet.getDataRange().getValues();
+        if (data.phone) {
+          const cleanP = phone_(data.phone);
+          for (let i = 1; i < records.length; i++) {
+            if (records[i][COL.phone] === cleanP) {
+              guestFound = records[i];
+              targetRow = i + 1;
+              break;
+            }
+          }
+        }
+        if (!guestFound) {
+          for (let i = 1; i < records.length; i++) {
+            if (String(records[i][COL.name] || '').toLowerCase() === name.toLowerCase()) {
+              guestFound = records[i];
+              targetRow = i + 1;
+              break;
+            }
+          }
+        }
+      }
+
+      const maxG = guestFound ? guestFound[COL.g] : 25;
+      const maxL = guestFound ? guestFound[COL.l] : 25;
+
+      // Strict clamping: Can only decrease or stay same, never increase
+      const g = attending === 'No' ? 0 : Math.min(maxG, Math.max(0, parseInt(data.gents || 0, 10)));
+      const l = attending === 'No' ? 0 : Math.min(maxL, Math.max(0, parseInt(data.ladies || 0, 10)));
+
+      if (guestFound && targetRow) {
+        if (guestFound[COL.attending] === attending && guestFound[COL.reply] === name &&
+            guestFound[COL.rg] === g && guestFound[COL.rl] === l && String(guestFound[COL.note] || '') === note) {
+          return {success:true, saved:true, revision:guestFound[COL.revision], phone:guestFound[COL.phone], skipWhatsAppAck:Boolean(data.skipWhatsApp)};
+        }
+        guestFound[COL.attending] = attending;
+        guestFound[COL.reply] = name;
+        guestFound[COL.rg] = g;
+        guestFound[COL.rl] = l;
+        guestFound[COL.note] = note;
+        guestFound[COL.updated] = nowText_();
+        guestFound[COL.revision] = (guestFound[COL.revision] || 0) + 1;
+
+        if (data.skipWhatsApp) {
+          if (guestFound[COL.phone]) {
+            guestFound[COL.thanked] = 'Sent (' + nowText_() + ')';
+          }
           writeRow_(sheet, targetRow, guestFound);
-        } catch(_) {}
-      }
+          return { success: true, saved: true, revision: guestFound[COL.revision], phone: guestFound[COL.phone], skipWhatsAppAck: true };
+        }
 
-      return output({ success: true, saved: true, revision: guestFound[COL.revision] });
-    } else {
-      // Create new row
-      const newToken = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
-      const newPhone = data.phone ? phone_(data.phone) : '';
-      const newRow = [name, newPhone, g, l, attending, name, g, l, note, nowText_(), 'Direct', 'Sent', '', newToken, 1, '[]', '', ''];
-      sheet.appendRow(newRow);
-
-      if (data.skipWhatsApp) {
-        return output({ success: true, saved: true, revision: 1, phone: newPhone, skipWhatsAppAck: true });
-      }
-
-      if (newPhone) {
         const thankMsg = thankYouText(name, attending === 'Yes', g, l);
-        try { sendSingleMessage_(newPhone, thankMsg); } catch(_) {}
-      }
+        writeRow_(sheet, targetRow, guestFound);
 
-      return output({ success: true, saved: true, revision: 1 });
-    }
+        if (guestFound[COL.phone]) {
+          const cache = CacheService.getScriptCache();
+          const dedupKey = 'rsvp_wa:' + (token || guestFound[COL.phone]) + ':' + attending + ':' + g + ':' + l;
+          if (!cache.get(dedupKey)) {
+            cache.put(dedupKey, '1', 600);
+            try {
+              sendSingleMessage_(guestFound[COL.phone], thankMsg);
+              guestFound[COL.thanked] = 'Sent (' + nowText_() + ')';
+              writeRow_(sheet, targetRow, guestFound);
+            } catch(_) {}
+          }
+        }
+
+        return { success: true, saved: true, revision: guestFound[COL.revision] };
+      } else {
+        // Create new row
+        const newToken = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+        const newPhone = data.phone ? phone_(data.phone) : '';
+        const newRow = [name, newPhone, g, l, attending, name, g, l, note, nowText_(), 'Direct', 'Sent', '', newToken, 1, '[]', '', ''];
+        sheet.appendRow(newRow);
+
+        if (data.skipWhatsApp) {
+          return { success: true, saved: true, revision: 1, phone: newPhone, skipWhatsAppAck: true };
+        }
+
+        if (newPhone) {
+          const cache = CacheService.getScriptCache();
+          const dedupKey = 'rsvp_wa:' + newPhone + ':' + attending + ':' + g + ':' + l;
+          if (!cache.get(dedupKey)) {
+            cache.put(dedupKey, '1', 600);
+            const thankMsg = thankYouText(name, attending === 'Yes', g, l);
+            try { sendSingleMessage_(newPhone, thankMsg); } catch(_) {}
+          }
+        }
+
+        return { success: true, saved: true, revision: 1 };
+      }
+    }));
   } catch(err) {
     return output({ success: false, error: err.message });
   }
@@ -988,6 +1087,14 @@ function doGet(e) {
     try {
       return output(sendPostWeddingThankYous_(p.includeConfirmed === '1', false));
     } catch (err) { return output({ success: false, error: err.message }); }
+  }
+
+  if (p.action === 'get_schedule') {
+    return output({ success: true, schedule: getSchedule_() });
+  }
+
+  if (p.action === 'save_schedule') {
+    return output(saveSchedule_(p));
   }
 
   if (p.action === 'edit_guest') {

@@ -8,6 +8,28 @@ const WA_CONFIG = {
 
 const SHEET_WEBAPP_URL = resolveSheetWebAppUrl();
 
+// In-memory deduplication cache (10-minute window) to prevent duplicate confirmation messages
+const sentConfirmations = new Map();
+const DEDUP_WINDOW_MS = 10 * 60 * 1000;
+
+function wasRecentlyConfirmed(sig) {
+  const ts = sentConfirmations.get(sig);
+  if (!ts) return false;
+  if (Date.now() - ts < DEDUP_WINDOW_MS) return true;
+  sentConfirmations.delete(sig);
+  return false;
+}
+
+function markConfirmed(sig) {
+  sentConfirmations.set(sig, Date.now());
+  if (sentConfirmations.size > 500) {
+    const cutoff = Date.now() - DEDUP_WINDOW_MS;
+    for (const [k, v] of sentConfirmations.entries()) {
+      if (v < cutoff) sentConfirmations.delete(k);
+    }
+  }
+}
+
 function cleanPhoneNumber(phone) {
   if (!phone) return '';
   let cleaned = String(phone).replace(/[^\d]/g, '');
@@ -15,7 +37,7 @@ function cleanPhoneNumber(phone) {
   return cleaned;
 }
 
-async function sendWhatsApp(phone, text) {
+async function sendWhatsApp(phone, text, idempotencyKey) {
   const cleaned = cleanPhoneNumber(phone);
   if (!cleaned) throw new Error('Invalid phone number');
 
@@ -23,6 +45,7 @@ async function sendWhatsApp(phone, text) {
     method: 'POST',
     headers: {
       'X-API-Key': WA_CONFIG.apiKey,
+      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
       'X-Requested-With': 'OpenWA-Dashboard',
       'Content-Type': 'application/json',
       'Accept': 'application/json'
@@ -74,19 +97,33 @@ module.exports = async function handler(req, res) {
   }
 
   const thankMsg = thankYouText(name, attending === 'Yes', gents, ladies);
+  const confirmSig = `${token || phone}:${attending}:${gents}:${ladies}:${name}`;
+  const unchangedSubmission = Boolean(body.lastSavedSignature && body.lastSavedSignature === confirmSig);
+  const alreadySentRecently = wasRecentlyConfirmed(confirmSig);
+  const shouldSendWhatsApp = !unchangedSubmission && !alreadySentRecently;
+  const idempotencyKey = `rsvp-${token || phone || name}-${attending}-${gents}-${ladies}-${Math.floor(Date.now() / DEDUP_WINDOW_MS)}`;
 
-  // 1. WhatsApp Promise: if phone is known, dispatch IMMEDIATELY at millisecond 0
+  // 1. WhatsApp Promise: if phone is known and not already sent, dispatch IMMEDIATELY
   let waPromise = null;
-  if (phone) {
-    waPromise = sendWhatsApp(phone, thankMsg).catch(err => ({ error: err.message }));
+  if (phone && shouldSendWhatsApp) {
+    markConfirmed(confirmSig);
+    waPromise = sendWhatsApp(phone, thankMsg, idempotencyKey).catch(err => {
+      sentConfirmations.delete(confirmSig);
+      return { error: err.message };
+    });
+  } else if (!shouldSendWhatsApp) {
+    waPromise = Promise.resolve({ skipped: true, reason: 'already-confirmed' });
   }
 
   // 2. Google Apps Script Web App Promise: run in parallel with WhatsApp dispatch
   let sheetPromise = null;
   if (webAppUrl) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
     sheetPromise = fetch(webAppUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
       body: JSON.stringify({
         action: 'rsvp',
         token: token,
@@ -100,7 +137,11 @@ module.exports = async function handler(req, res) {
       })
     })
     .then(r => r.json())
-    .catch(e => ({ error: e.message }));
+    .catch(e => {
+      if (e.name === 'AbortError') return { saved: true, pendingSheetSync: true };
+      return { error: e.message };
+    })
+    .finally(() => clearTimeout(timer));
   }
 
   // Await both promises concurrently for ultra-fast response
@@ -116,12 +157,15 @@ module.exports = async function handler(req, res) {
   }
 
   // Fallback: If phone wasn't known upfront, send WhatsApp now using sheet's recorded phone
-  if (!waResult) {
+  if (!waResult && shouldSendWhatsApp) {
     const fallbackPhone = sheetResult?.phone ? cleanPhoneNumber(sheetResult.phone) : '';
-    if (fallbackPhone) {
+    const fallbackSig = `${token || fallbackPhone}:${attending}:${gents}:${ladies}:${name}`;
+    if (fallbackPhone && !wasRecentlyConfirmed(fallbackSig)) {
+      markConfirmed(fallbackSig);
       try {
-        waResult = await sendWhatsApp(fallbackPhone, thankMsg);
+        waResult = await sendWhatsApp(fallbackPhone, thankMsg, `rsvp-${token || fallbackPhone}-${attending}-${gents}-${ladies}-${Math.floor(Date.now() / DEDUP_WINDOW_MS)}`);
       } catch (e) {
+        sentConfirmations.delete(fallbackSig);
         waResult = { error: e.message };
       }
     }

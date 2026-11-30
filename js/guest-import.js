@@ -216,23 +216,37 @@
       if (busy) return;
       busy = true; file.disabled = sheet.disabled = send.disabled = true;
       const ready = items.filter(i => i.ready);
-      let completed = 0, failed = 0, skipped = 0;
+      let completed = 0, failed = 0, skipped = 0, sentSincePause = 0;
+      const sleep = ms => new Promise(r => setTimeout(r, ms));
       try {
         const existing = new Set((await getGuests()).map(g => phoneKey(g.phone)));
-        for (const item of ready) {
+        for (let idx = 0; idx < ready.length; idx++) {
+          const item = ready[idx];
           if (existing.has(item.guest.phone)) { item.statusCell.textContent = 'Already in the guest directory.'; skipped++; continue; }
-          summary.textContent = 'Processing guest ' + (completed + failed + skipped + 1) + ' of ' + ready.length + '… Keep this page open.';
+          summary.textContent = `Sending individual invite ${idx + 1} of ${ready.length}… Keep this page open (anti-ban protection active).`;
           try {
             const result = await createGuest(item.guest);
             item.statusCell.textContent = result?.message || 'Created. Check the directory for WhatsApp status.';
             completed++;
+            sentSincePause++;
           } catch (e) {
             item.statusCell.textContent = e.message || 'Could not confirm the result. Check the guest directory.';
             failed++;
           }
+          // Anti-ban human-like pacing between individual messages (never broadcast)
+          if (idx < ready.length - 1) {
+            let delayMs = 4500 + Math.floor(Math.random() * 3000);
+            if (sentSincePause > 0 && sentSincePause % 15 === 0) {
+              delayMs = 20000;
+              summary.textContent = `Sent ${completed} of ${ready.length} · Cooling down 20s to protect your WhatsApp account…`;
+            } else {
+              summary.textContent = `Sent ${completed} of ${ready.length} · Waiting ${Math.round(delayMs / 1000)}s anti-ban delay before next individual invite…`;
+            }
+            await sleep(delayMs);
+          }
         }
         showSend(false);
-        summary.textContent = 'Import finished. ' + completed + ' processed, ' + failed + ' need review, ' + (items.length - ready.length + skipped) + ' skipped.';
+        summary.textContent = 'Import finished. ' + completed + ' individual invites processed, ' + failed + ' need review, ' + (items.length - ready.length + skipped) + ' skipped.';
         file.value = '';
         if (onComplete) await onComplete();
       } catch (e) { summary.textContent = e.message || 'Could not refresh the guest directory.'; }

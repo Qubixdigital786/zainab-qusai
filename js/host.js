@@ -755,7 +755,8 @@
     });
   }
 
-  // Bulk Manual Morning Reminders
+  // Bulk Manual Morning Reminders (Anti-Ban Paced Guest-by-Guest)
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
   if (btnRemind) {
     btnRemind.addEventListener('click', async () => {
       const confirmed = allGuests.filter(g => (g.rsvpStatus === 'Yes' || String(g.rsvpStatus).includes('قبول')) && g.phone);
@@ -765,24 +766,39 @@
         return;
       }
 
-      if (!confirm(`Send Morning Reminder on WhatsApp to all ${confirmed.length} confirmed attending guest(s)?`)) {
+      if (!confirm(`Send individual Reminder on WhatsApp to ${confirmed.length} confirmed attending guest(s) with 4–7s anti-ban delay between each?`)) {
         return;
       }
 
       btnRemind.disabled = true;
       btnRemind.textContent = 'Sending Reminders...';
-      showAlert(actionStatus, `Sending reminders to ${confirmed.length} confirmed guest(s)...`, 'success');
-
       const requestId = globalThis.crypto?.randomUUID?.() || ('batch-rem-' + Date.now());
+      let sentCount = 0, failedCount = 0;
+
       try {
-        const data = useSheetFallback
-          ? await callSheetApi(getSheetUrl(), { action: 'remind', siteUrl: getSiteBaseUrl() })
-          : await hostRequest('send-reminders', {
-              method: 'POST',
-              body: JSON.stringify({ requestId, siteUrl: getSiteBaseUrl() })
-            });
-        if (!data.success) throw Error(data.error || 'Could not send reminders.');
-        const msg = `✓ Reminders sent to ${data.sentCount} guest(s)` + (data.failedCount ? ` (${data.failedCount} failed)` : '') + '.';
+        for (let i = 0; i < confirmed.length; i++) {
+          const g = confirmed[i];
+          const token = g.token || g.id;
+          showAlert(actionStatus, `Sending reminder ${i + 1} of ${confirmed.length} to ${g.name} (anti-ban delay active)…`, 'success');
+          try {
+            const data = useSheetFallback
+              ? await callSheetApi(getSheetUrl(), { action: 'remind_guest', token, requestId })
+              : await hostRequest('remind-guest', {
+                  method: 'POST',
+                  body: JSON.stringify({ token, requestId })
+                });
+            if (!data.success) throw Error(data.error || 'Failed');
+            sentCount++;
+          } catch (_) {
+            failedCount++;
+          }
+          if (i < confirmed.length - 1) {
+            const delayMs = (sentCount > 0 && sentCount % 15 === 0) ? 20000 : (4500 + Math.floor(Math.random() * 3000));
+            showAlert(actionStatus, `Sent ${sentCount} of ${confirmed.length} · Waiting ${Math.round(delayMs / 1000)}s anti-ban delay…`, 'success');
+            await sleep(delayMs);
+          }
+        }
+        const msg = `✓ Individual reminders sent to ${sentCount} guest(s)` + (failedCount ? ` (${failedCount} failed)` : '') + '.';
         showAlert(actionStatus, msg, 'success');
         showToast(msg, 4500);
         await loadDirectory();
@@ -796,46 +812,58 @@
     });
   }
 
-  // Bulk Post-Wedding Thank-You Button
+  // Bulk Post-Wedding Thank-You Button (Anti-Ban Paced Guest-by-Guest)
   if (btnThankYou) {
     btnThankYou.addEventListener('click', async () => {
       const attendedPending = allGuests.filter(g => g.attended && !g.postWeddingThankYouSent && g.phone);
       const confirmedPending = allGuests.filter(g => (g.rsvpStatus === 'Yes' || String(g.rsvpStatus).includes('قبول')) && !g.postWeddingThankYouSent && g.phone);
 
-      let includeConfirmed = false;
-      let targetCount = attendedPending.length;
-
-      if (!targetCount) {
+      let targets = attendedPending;
+      if (!targets.length) {
         if (!confirmedPending.length) {
           showAlert(actionStatus, 'All attended/confirmed guests have already received their post-wedding thank-you, or none are marked yet.', 'error');
           showToast('No pending guests for post-wedding thank-you');
           return;
         }
-        if (!confirm(`No guests are marked "Attended" yet. Send post-wedding thank-you WhatsApp to all ${confirmedPending.length} RSVP-confirmed guest(s) who haven't received it yet?`)) {
+        if (!confirm(`No guests are marked "Attended" yet. Send individual post-wedding thank-you WhatsApp to ${confirmedPending.length} RSVP-confirmed guest(s) with 4–7s anti-ban delay?`)) {
           return;
         }
-        includeConfirmed = true;
-        targetCount = confirmedPending.length;
+        targets = confirmedPending;
       } else {
         const note = Date.now() < WEDDING_OVER_TS ? ' (Note: Wedding date is 13 Jan 2027)' : '';
-        if (!confirm(`Send post-wedding thank-you WhatsApp to ${targetCount} attended guest(s) who haven't received it yet?${note}`)) {
+        if (!confirm(`Send individual post-wedding thank-you WhatsApp to ${targets.length} attended guest(s) with 4–7s anti-ban delay?${note}`)) {
           return;
         }
       }
 
       btnThankYou.disabled = true;
       btnThankYou.textContent = 'Sending Thank-Yous...';
-      showAlert(actionStatus, `Sending post-wedding thank-yous to ${targetCount} guest(s)...`, 'success');
+      let sentCount = 0, failedCount = 0;
 
       try {
-        const data = useSheetFallback
-          ? await callSheetApi(getSheetUrl(), { action: 'send_thank_yous', includeConfirmed: includeConfirmed ? '1' : '0' })
-          : await hostRequest('send-thank-yous', {
-              method: 'POST',
-              body: JSON.stringify({ includeConfirmed, requestId: 'wedding-thanks' })
-            });
-        if (!data.success) throw Error(data.error || 'Could not send thank-you messages.');
-        const msg = `✓ Post-wedding thank-you sent to ${data.sentCount} guest(s)` + (data.failedCount ? ` (${data.failedCount} failed)` : '') + '.';
+        for (let i = 0; i < targets.length; i++) {
+          const g = targets[i];
+          const token = g.token || g.id;
+          showAlert(actionStatus, `Sending thank-you ${i + 1} of ${targets.length} to ${g.name} (anti-ban delay active)…`, 'success');
+          try {
+            const data = useSheetFallback
+              ? await callSheetApi(getSheetUrl(), { action: 'thank_guest', token })
+              : await hostRequest('thank-guest', {
+                  method: 'POST',
+                  body: JSON.stringify({ token })
+                });
+            if (!data.success) throw Error(data.error || 'Failed');
+            sentCount++;
+          } catch (_) {
+            failedCount++;
+          }
+          if (i < targets.length - 1) {
+            const delayMs = (sentCount > 0 && sentCount % 15 === 0) ? 20000 : (4500 + Math.floor(Math.random() * 3000));
+            showAlert(actionStatus, `Sent ${sentCount} of ${targets.length} · Waiting ${Math.round(delayMs / 1000)}s anti-ban delay…`, 'success');
+            await sleep(delayMs);
+          }
+        }
+        const msg = `✓ Individual post-wedding thank-you sent to ${sentCount} guest(s)` + (failedCount ? ` (${failedCount} failed)` : '') + '.';
         showAlert(actionStatus, msg, 'success');
         showToast(msg, 4500);
         await loadDirectory();
@@ -845,6 +873,59 @@
       } finally {
         btnThankYou.disabled = false;
         btnThankYou.innerHTML = '<span>💐 Send Post-Wedding Thank-You (Manual)</span>';
+      }
+    });
+  }
+
+  // Automated Schedule Configuration
+  async function loadSchedule() {
+    const r1 = byId('sched-r1');
+    const r2 = byId('sched-r2');
+    const ty = byId('sched-ty');
+    const hr = byId('sched-hour');
+    const autoConf = byId('sched-auto-confirmed');
+    if (!r1 || !r2 || !ty) return;
+    try {
+      const data = await callSheetApi(getSheetUrl(), { action: 'get_schedule' });
+      if (data && data.schedule) {
+        if (data.schedule.reminder1Date) r1.value = data.schedule.reminder1Date;
+        if (data.schedule.reminder2Date) r2.value = data.schedule.reminder2Date;
+        if (data.schedule.thankYouDate) ty.value = data.schedule.thankYouDate;
+        if (hr && data.schedule.sendHour !== undefined) hr.value = String(data.schedule.sendHour);
+        if (autoConf) autoConf.checked = Boolean(data.schedule.autoThankConfirmed);
+      }
+    } catch (_) {}
+  }
+
+  const btnSaveSched = byId('btn-save-schedule');
+  if (btnSaveSched) {
+    btnSaveSched.addEventListener('click', async () => {
+      const schedStatus = byId('schedule-status');
+      const r1 = byId('sched-r1')?.value;
+      const r2 = byId('sched-r2')?.value;
+      const ty = byId('sched-ty')?.value;
+      const hr = byId('sched-hour')?.value || '9';
+      const autoConf = byId('sched-auto-confirmed')?.checked ? 'true' : 'false';
+
+      btnSaveSched.disabled = true;
+      btnSaveSched.textContent = 'Saving...';
+      try {
+        const data = await callSheetApi(getSheetUrl(), {
+          action: 'save_schedule',
+          reminder1Date: r1,
+          reminder2Date: r2,
+          thankYouDate: ty,
+          sendHour: hr,
+          autoThankConfirmed: autoConf
+        });
+        if (!data.success) throw Error(data.error || 'Could not save schedule.');
+        showAlert(schedStatus, `✓ Schedule saved! Reminders: ${r1} & ${r2} | Thank-You: ${ty} (${hr}:00 IST).`, 'success');
+        showToast('✓ Automated schedule saved!');
+      } catch (err) {
+        showAlert(schedStatus, 'Schedule error: ' + err.message, 'error');
+      } finally {
+        btnSaveSched.disabled = false;
+        btnSaveSched.textContent = '💾 Save Schedule';
       }
     });
   }
@@ -882,6 +963,7 @@
     updateSiteBadge();
     updateDownloadLinks();
     await loadDirectory();
+    loadSchedule();
     checkGateway();
   }
 
