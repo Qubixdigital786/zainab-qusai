@@ -397,8 +397,17 @@
 
       if (useSheetFallback) setSheetBadge('Database: Google Spreadsheet', 'sheet');
       else if (isLocalServer()) setSheetBadge('Database: Local Excel & JSON', 'local');
-      else if (data.scriptVersion >= 2) setSheetBadge('Database: Google Spreadsheet (Updated)', 'local');
-      else setSheetBadge('⚠️ Apps Script Old Version (Redeploy Manage Deployments)', 'warn');
+      else if (data.scriptVersion >= 2) {
+        setSheetBadge('Database: Google Spreadsheet (Updated)', 'local');
+        showAlert(actionStatus, '');
+      } else {
+        setSheetBadge('⚠️ Apps Script Old Version (Redeploy Manage Deployments)', 'warn');
+        showAlert(
+          actionStatus,
+          '⚠️ Your Google Apps Script Web App is still on the OLD deployment, so it still sends the old WhatsApp RSVP confirmation. In Google Sheets → Extensions → Apps Script: remove any duplicate old .gs code, paste Wedding-RSVP.gs, Save, then click Deploy → Manage deployments → Edit (✏️) → Version: New version → Deploy.',
+          'error'
+        );
+      }
 
       renderTable(allGuests);
     } catch (err) {

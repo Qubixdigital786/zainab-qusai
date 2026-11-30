@@ -48,18 +48,27 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-// Update stepper '+' buttons when value reaches max limit
+// Resolve strict upper limit without treating 0 as falsy
+function getMaxLimit(input, targetId) {
+  const attrMax = input ? parseInt(input.max, 10) : NaN;
+  if (!isNaN(attrMax)) return Math.max(0, attrMax);
+  const paramVal = targetId === 'rsvp-gents' ? params.gents : params.ladies;
+  return Number.isFinite(paramVal) ? Math.max(0, paramVal) : 25;
+}
+
+// Update stepper '+' and '-' buttons when value hits 0 or max limit
 function updateStepperButtons() {
-  document.querySelectorAll('.step-btn[data-step="1"]').forEach(btn => {
+  document.querySelectorAll('.step-btn').forEach(btn => {
     const targetId = btn.dataset.target;
+    const step = parseInt(btn.dataset.step, 10);
     const input = document.getElementById(targetId);
     if (input) {
-      const maxVal = parseInt(input.max, 10) || (targetId === 'rsvp-gents' ? params.gents : params.ladies) || 25;
+      const maxVal = getMaxLimit(input, targetId);
       const val = parseInt(input.value, 10) || 0;
-      const isMax = val >= maxVal;
-      btn.disabled = isMax;
-      btn.style.opacity = isMax ? '0.35' : '1';
-      btn.style.cursor = isMax ? 'not-allowed' : 'pointer';
+      const disabled = step > 0 ? val >= maxVal : val <= 0;
+      btn.disabled = disabled;
+      btn.style.opacity = disabled ? '0.35' : '1';
+      btn.style.cursor = disabled ? 'not-allowed' : 'pointer';
     }
   });
 }
@@ -83,10 +92,12 @@ function personalize() {
   if (rsvpGents) {
     rsvpGents.max = params.gents;
     rsvpGents.value = params.gents;
+    rsvpGents.readOnly = params.gents === 0;
   }
   if (rsvpLadies) {
     rsvpLadies.max = params.ladies;
     rsvpLadies.value = params.ladies;
+    rsvpLadies.readOnly = params.ladies === 0;
   }
 
   updateStepperButtons();
@@ -189,7 +200,7 @@ function initRSVP() {
       const step = parseInt(btn.dataset.step, 10);
       const input = document.getElementById(targetId);
       if (input) {
-        const maxLimit = parseInt(input.max, 10) || (targetId === 'rsvp-gents' ? params.gents : params.ladies) || 25;
+        const maxLimit = getMaxLimit(input, targetId);
         let val = parseInt(input.value, 10) || 0;
         // User can only decrease down to 0, NEVER exceed maxLimit!
         val = Math.max(0, Math.min(maxLimit, val + step));
@@ -204,7 +215,7 @@ function initRSVP() {
     const el = document.getElementById(id);
     if (el) {
       el.addEventListener('input', () => {
-        const maxLimit = parseInt(el.max, 10) || (id === 'rsvp-gents' ? params.gents : params.ladies) || 25;
+        const maxLimit = getMaxLimit(el, id);
         let val = parseInt(el.value, 10);
         if (isNaN(val) || val < 0) el.value = 0;
         else if (val > maxLimit) el.value = maxLimit;
@@ -275,11 +286,11 @@ function initRSVP() {
           form.elements.attending.value = guest.attendance;
           if (countersRow) countersRow.style.display = guest.attendance === 'No' ? 'none' : 'flex';
         }
-        if (guest.rg !== null && guest.rg !== undefined && form.elements.gents) {
-          form.elements.gents.value = Math.min(params.gents, guest.rg);
+        if (guest.rg !== null && guest.rg !== undefined && guest.rg !== '' && form.elements.gents) {
+          form.elements.gents.value = Math.min(params.gents, Number(guest.rg) || 0);
         }
-        if (guest.rl !== null && guest.rl !== undefined && form.elements.ladies) {
-          form.elements.ladies.value = Math.min(params.ladies, guest.rl);
+        if (guest.rl !== null && guest.rl !== undefined && guest.rl !== '' && form.elements.ladies) {
+          form.elements.ladies.value = Math.min(params.ladies, Number(guest.rl) || 0);
         }
         updateStepperButtons();
         if (guest.attendance) {
