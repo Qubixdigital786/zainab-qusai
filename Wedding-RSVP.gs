@@ -783,17 +783,16 @@ function doPost(e) {
       guestFound[COL.updated] = nowText_();
       guestFound[COL.revision] = (guestFound[COL.revision] || 0) + 1;
 
-      const thankMsg = thankYouText(name, attending === 'Yes', g, l);
-
-      writeRow_(sheet, targetRow, guestFound);
-
       if (data.skipWhatsApp) {
         if (guestFound[COL.phone]) {
           guestFound[COL.thanked] = 'Sent (' + nowText_() + ')';
-          writeRow_(sheet, targetRow, guestFound);
         }
+        writeRow_(sheet, targetRow, guestFound);
         return output({ success: true, saved: true, revision: guestFound[COL.revision], phone: guestFound[COL.phone], skipWhatsAppAck: true });
       }
+
+      const thankMsg = thankYouText(name, attending === 'Yes', g, l);
+      writeRow_(sheet, targetRow, guestFound);
 
       if (guestFound[COL.phone]) {
         try {
