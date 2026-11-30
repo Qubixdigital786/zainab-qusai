@@ -12,21 +12,20 @@ module.exports = async function handler(req, res) {
 
   const webAppUrl = req.headers['x-sheet-url'] || SHEET_WEBAPP_URL;
   try {
-    const resp = await fetch(webAppUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'edit_guest',
-        token: body.token,
-        ...(Object.hasOwn(body, 'name') ? { name: body.name } : {}),
-        ...(Object.hasOwn(body, 'phone') ? { phone: body.phone } : {}),
-        ...(Object.hasOwn(body, 'gents') ? { g: body.gents } : {}),
-        ...(Object.hasOwn(body, 'ladies') ? { l: body.ladies } : {}),
-        ...(Object.hasOwn(body, 'attended') ? { attended: body.attended } : {})
-      })
-    });
+    const url = new URL(webAppUrl);
+    const params = new URLSearchParams({ action: 'edit_guest', token: body.token });
+    if (Object.hasOwn(body, 'name')) params.set('name', body.name);
+    if (Object.hasOwn(body, 'phone')) params.set('phone', body.phone);
+    if (Object.hasOwn(body, 'gents')) params.set('g', String(body.gents));
+    if (Object.hasOwn(body, 'ladies')) params.set('l', String(body.ladies));
+    if (Object.hasOwn(body, 'attended')) params.set('attended', String(body.attended));
+    url.search = params.toString();
+
+    const resp = await fetch(url);
     const data = await resp.json();
-    if (!resp.ok || data.success === false) throw new Error(data.error || 'Could not update guest.');
+    if (!resp.ok || data.success !== true) {
+      throw new Error(data.error || 'Update Google Apps Script deployment to enable editing guests.');
+    }
     return res.status(200).json(data);
   } catch (err) {
     return res.status(502).json({ success: false, error: err.message });
