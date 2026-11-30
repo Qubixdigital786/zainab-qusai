@@ -638,6 +638,7 @@ const server = http.createServer(async (req, res) => {
 
     return sendJson(res, 200, {
       name: guest.name,
+      phone: guest.phone || '',
       g: guest.gentsAllocated,
       l: guest.ladiesAllocated,
       attendance: guest.rsvpStatus === 'Yes' ? 'Yes' : (guest.rsvpStatus === 'No' ? 'No' : ''),
@@ -709,54 +710,71 @@ const server = http.createServer(async (req, res) => {
     // Auto-update Excel (.xlsx & .csv)
     saveGuestsAndExportExcel(guests);
 
-    // Sync directly to Google Spreadsheet live database
-    let sheetResult = null;
-    if (SHEET_WEBAPP_URL) {
-      try {
-        const sheetResp = await fetch(SHEET_WEBAPP_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'rsvp',
-            token: token || guest?.token || '',
-            name: replyName,
-            attending: attending,
-            gents: gentsVal,
-            ladies: ladiesVal,
-            message: message,
-            phone: guest?.phone ? '+' + cleanPhoneNumber(guest.phone) : '',
-            skipWhatsApp: true
-          })
-        });
-        sheetResult = await sheetResp.json().catch(() => null);
-      } catch (sheetErr) {
-        console.warn('[Sheet-Sync] RSVP sync note:', sheetErr.message);
-      }
+    const targetPhone = guest.phone || (body.phone ? cleanPhoneNumber(body.phone) : '');
+    const tyMsg = getThankYouMessage(guest, attending, gentsVal, ladiesVal, message);
+
+    // Run WhatsApp dispatch and Google Sheet live sync concurrently for instant delivery
+    let waPromise = null;
+    if (targetPhone) {
+      waPromise = sendWhatsAppMessage(targetPhone, tyMsg)
+        .then(res => {
+          updateGuest(guest.token, current => {
+            if (current.revision === guest.revision) current.thankYouSent = true;
+          });
+          guest.thankYouSent = true;
+          return res;
+        })
+        .catch(err => ({ error: err.message }));
     }
 
-    // Auto-send WhatsApp Thank You message (unless an older Apps Script deployment already sent it)
-    let thankYouResult = null;
-    const sheetAlreadySent = Boolean(sheetResult && sheetResult.saved && !sheetResult.skipWhatsAppAck);
-    const targetPhone = guest.phone || (sheetResult?.phone ? cleanPhoneNumber(sheetResult.phone) : '');
-    if (targetPhone && !sheetAlreadySent) {
-      try {
-        const tyMsg = getThankYouMessage(guest, attending, gentsVal, ladiesVal, message);
-        thankYouResult = await sendWhatsAppMessage(targetPhone, tyMsg);
-        updateGuest(guest.token, current => {
-          if (current.revision === guest.revision) current.thankYouSent = true;
-        });
-        guest.thankYouSent = true;
-      } catch (err) {
-        thankYouResult = { error: err.message };
+    let sheetPromise = null;
+    if (SHEET_WEBAPP_URL) {
+      sheetPromise = fetch(SHEET_WEBAPP_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'rsvp',
+          token: token || guest?.token || '',
+          name: replyName,
+          attending: attending,
+          gents: gentsVal,
+          ladies: ladiesVal,
+          message: message,
+          phone: targetPhone ? '+' + cleanPhoneNumber(targetPhone) : '',
+          skipWhatsApp: true
+        })
+      })
+      .then(r => r.json())
+      .catch(sheetErr => {
+        console.warn('[Sheet-Sync] RSVP sync note:', sheetErr.message);
+        return null;
+      });
+    }
+
+    const [thankYouResult, sheetResult] = await Promise.all([
+      waPromise ? waPromise : Promise.resolve(null),
+      sheetPromise ? sheetPromise : Promise.resolve({ saved: true })
+    ]);
+
+    // Fallback if targetPhone wasn't known upfront
+    let finalThankYou = thankYouResult;
+    if (!finalThankYou && sheetResult?.phone) {
+      const fallbackPhone = cleanPhoneNumber(sheetResult.phone);
+      if (fallbackPhone) {
+        try {
+          finalThankYou = await sendWhatsAppMessage(fallbackPhone, tyMsg);
+          guest.thankYouSent = true;
+        } catch (err) {
+          finalThankYou = { error: err.message };
+        }
       }
     }
 
     return sendJson(res, 200, {
       saved: true,
       revision: guest.revision,
-      thankYouSent: guest.thankYouSent || sheetAlreadySent,
-      needsAppsScriptUpdate: sheetAlreadySent || undefined,
-      thankYouResult
+      thankYouSent: guest.thankYouSent || Boolean(finalThankYou && !finalThankYou.error),
+      thankYouResult: finalThankYou
     });
   }
 

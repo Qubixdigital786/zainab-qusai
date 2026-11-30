@@ -4,7 +4,10 @@ const { resolveSheetWebAppUrl } = require('../wedding-messages');
 
 const SHEET_WEBAPP_URL = resolveSheetWebAppUrl();
 
-module.exports = async function handler(req, res) {
+// Fast in-memory token -> phone lookup cache across warm serverless invocations
+const tokenPhoneMap = new Map();
+
+async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
@@ -24,6 +27,9 @@ module.exports = async function handler(req, res) {
       try {
         const resp = await fetch(`${webAppUrl}?action=read_guest&token=${encodeURIComponent(token)}`);
         const data = await resp.json();
+        if (data && data.phone) {
+          tokenPhoneMap.set(token, data.phone);
+        }
         return res.status(200).json(data);
       } catch (err) {
         return res.status(500).json({ error: err.message });
@@ -32,6 +38,7 @@ module.exports = async function handler(req, res) {
 
     return res.status(200).json({
       name: 'Our Honoured Guest',
+      phone: '',
       g: 2,
       l: 2,
       attendance: '',
@@ -45,3 +52,6 @@ module.exports = async function handler(req, res) {
 
   return res.status(405).json({ error: 'Method not allowed' });
 }
+
+handler.tokenPhoneMap = tokenPhoneMap;
+module.exports = handler;

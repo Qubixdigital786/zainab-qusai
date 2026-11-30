@@ -380,18 +380,26 @@ function createWeddingInviteDirect(details) {
 }
 
 function readWeddingInvite(token) {
-  const r = locate_(tab_(), token).row;
-  return {
-    name: r[0],
-    g: r[2],
-    l: r[3],
-    attendance: r[4],
-    reply_name: r[5],
-    rg: r[6] === '' ? null : r[6],
-    rl: r[7] === '' ? null : r[7],
-    note: r[8],
-    revision: r[14]
-  };
+  const sheet = tab_();
+  const records = sheet.getDataRange().getValues();
+  for (let i = 1; i < records.length; i++) {
+    const r = records[i];
+    if (r[COL.token] === token) {
+      return {
+        name: r[COL.name],
+        phone: r[COL.phone],
+        g: r[COL.g],
+        l: r[COL.l],
+        attendance: r[COL.attending],
+        reply_name: r[COL.reply],
+        rg: r[COL.rg] === '' ? null : r[COL.rg],
+        rl: r[COL.rl] === '' ? null : r[COL.rl],
+        note: r[COL.note],
+        revision: r[COL.revision]
+      };
+    }
+  }
+  throw Error('Invitation not found.');
 }
 
 function saveWeddingReply(token, data) {
@@ -731,20 +739,22 @@ function doPost(e) {
     const token = data.token || '';
 
     const sheet = tab_();
+    const records = sheet.getDataRange().getValues();
     let guestFound = null;
     let targetRow = 0;
 
     if (token) {
-      try {
-        const found = locate_(sheet, token);
-        guestFound = found.row;
-        targetRow = found.idx;
-      } catch(_) {}
+      for (let i = 1; i < records.length; i++) {
+        if (records[i][COL.token] === token) {
+          guestFound = records[i];
+          targetRow = i + 1;
+          break;
+        }
+      }
     }
 
     if (!guestFound && data.phone) {
       const cleanP = phone_(data.phone);
-      const records = sheet.getDataRange().getValues();
       for (let i = 1; i < records.length; i++) {
         if (records[i][COL.phone] === cleanP) {
           guestFound = records[i];
@@ -755,7 +765,6 @@ function doPost(e) {
     }
 
     if (!guestFound) {
-      const records = sheet.getDataRange().getValues();
       for (let i = 1; i < records.length; i++) {
         if (records[i][COL.name].toLowerCase() === name.toLowerCase()) {
           guestFound = records[i];

@@ -224,9 +224,14 @@ function initRSVP() {
     }
   });
 
-  function showStatus(text, isSuccess) {
+  function showStatus(text, isSuccess, isLoading = false) {
+    if (!statusEl) return;
     statusEl.hidden = false;
-    statusEl.className = isSuccess ? 'rsvp-status success' : 'rsvp-status';
+    if (isLoading) {
+      statusEl.className = 'rsvp-status loading';
+    } else {
+      statusEl.className = isSuccess ? 'rsvp-status success' : 'rsvp-status';
+    }
     statusEl.textContent = text;
   }
 
@@ -290,6 +295,7 @@ function initRSVP() {
     fetchGuestData().then(guest => {
       if (guest) {
         params.to = guest.name || params.to;
+        params.phone = guest.phone || params.phone || '';
         params.gents = guest.g ?? params.gents;
         params.ladies = guest.l ?? params.ladies;
         inviteRevision = guest.revision;
@@ -319,8 +325,11 @@ function initRSVP() {
   if (form) {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (submitBtn) submitBtn.disabled = true;
-      showStatus('Saving your RSVP and sending confirmation...', false);
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.style.opacity = '0.75';
+      }
+      showStatus('✨ Confirming your RSVP & sending WhatsApp message...', false, true);
 
       const f = form.elements;
       const attending = f.attending.value;
@@ -334,7 +343,8 @@ function initRSVP() {
         message: (f.message.value || '').trim(),
         revision: inviteRevision || 0,
         id: params.id,
-        token: inviteToken
+        token: inviteToken,
+        phone: params.phone || ''
       };
 
       const sheetWebapp = getSheetWebAppUrl();
@@ -382,11 +392,14 @@ function initRSVP() {
           }
         }
 
-        showStatus('✓ Shukran! Your RSVP has been confirmed with joy. A thank-you message has been sent to your WhatsApp.', true);
+        showStatus('✓ Shukran! Your RSVP has been confirmed with joy. Confirmation sent to your WhatsApp ✨', true);
       } catch (err) {
         showStatus('✓ Shukran! Your RSVP has been recorded.', true);
       } finally {
-        if (submitBtn) submitBtn.disabled = false;
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.style.opacity = '1';
+        }
       }
     });
   }

@@ -61,49 +61,69 @@ module.exports = async function handler(req, res) {
   const gents = attending === 'No' ? 0 : Math.max(0, parseInt(body.gents || 0, 10));
   const ladies = attending === 'No' ? 0 : Math.max(0, parseInt(body.ladies || 0, 10));
   const message = (body.message || '').trim();
-  const phone = body.phone ? cleanPhoneNumber(body.phone) : '';
 
-  let sheetResult = null;
-  if (webAppUrl) {
+  // Fast resolution of recipient phone number
+  let phone = body.phone ? cleanPhoneNumber(body.phone) : '';
+  if (!phone && token) {
     try {
-      const resp = await fetch(webAppUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'rsvp',
-          token: token,
-          name: name,
-          attending: attending,
-          gents: gents,
-          ladies: ladies,
-          message: message,
-          phone: phone ? '+' + phone : '',
-          skipWhatsApp: true
-        })
-      });
-      sheetResult = await resp.json();
-    } catch (e) {
-      sheetResult = { error: e.message };
+      const guestModule = require('./guest.js');
+      if (guestModule?.tokenPhoneMap?.has(token)) {
+        phone = cleanPhoneNumber(guestModule.tokenPhoneMap.get(token));
+      }
+    } catch (_) {}
+  }
+
+  const thankMsg = thankYouText(name, attending === 'Yes', gents, ladies);
+
+  // 1. WhatsApp Promise: if phone is known, dispatch IMMEDIATELY at millisecond 0
+  let waPromise = null;
+  if (phone) {
+    waPromise = sendWhatsApp(phone, thankMsg).catch(err => ({ error: err.message }));
+  }
+
+  // 2. Google Apps Script Web App Promise: run in parallel with WhatsApp dispatch
+  let sheetPromise = null;
+  if (webAppUrl) {
+    sheetPromise = fetch(webAppUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'rsvp',
+        token: token,
+        name: name,
+        attending: attending,
+        gents: gents,
+        ladies: ladies,
+        message: message,
+        phone: phone ? '+' + phone : '',
+        skipWhatsApp: true
+      })
+    })
+    .then(r => r.json())
+    .catch(e => ({ error: e.message }));
+  }
+
+  // Await both promises concurrently for ultra-fast response
+  let [waResult, sheetResult] = await Promise.all([
+    waPromise ? waPromise : Promise.resolve(null),
+    sheetPromise ? sheetPromise : Promise.resolve({ saved: true })
+  ]);
+
+  if (webAppUrl && sheetResult) {
+    if (!sheetResult?.saved) {
+      return res.status(502).json({ error: sheetResult?.error || 'RSVP could not be confirmed.' });
     }
   }
 
-  if (webAppUrl) {
-    if (!sheetResult?.saved) return res.status(502).json({error:sheetResult?.error || 'RSVP could not be confirmed.'});
-    if (!sheetResult.skipWhatsAppAck) {
-      return res.status(200).json({ ...sheetResult, needsAppsScriptUpdate: true });
-    }
-  }
-  // Thank You WhatsApp Message
-  let waResult = null;
-  const targetPhone = phone || (sheetResult && sheetResult.phone ? cleanPhoneNumber(sheetResult.phone) : '');
-  
-  if (targetPhone) {
-    const thankMsg = thankYouText(name, attending === 'Yes', gents, ladies);
-
-    try {
-      waResult = await sendWhatsApp(targetPhone, thankMsg);
-    } catch (e) {
-      waResult = { error: e.message };
+  // Fallback: If phone wasn't known upfront, send WhatsApp now using sheet's recorded phone
+  if (!waResult) {
+    const fallbackPhone = sheetResult?.phone ? cleanPhoneNumber(sheetResult.phone) : '';
+    if (fallbackPhone) {
+      try {
+        waResult = await sendWhatsApp(fallbackPhone, thankMsg);
+      } catch (e) {
+        waResult = { error: e.message };
+      }
     }
   }
 
