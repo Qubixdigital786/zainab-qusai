@@ -6,7 +6,7 @@ const WA_CONFIG = {
   instanceId: process.env.OPENWA_SESSION || 'e602dbbd-ac7e-42db-81f5-0a18bd7cb75f'
 };
 
-const SHEET_WEBAPP_URL = process.env.GOOGLE_SHEET_WEBAPP_URL || 'https://script.google.com/macros/s/AKfycbxB5hj_rf5szxfrH1rSFV01JlMqOA1V9pr_reDMX90h77gZVrc61B-RFGSMYlzSg4COHQ/exec';
+const SHEET_WEBAPP_URL = process.env.GOOGLE_SHEET_WEBAPP_URL || 'https://script.google.com/macros/s/AKfycbyHWMTczPqpbYYxEsYcLBo_VfbAN7EGwXzARqweFx8fUC6LMLB_IbosJnb0_P4OmkDdkQ/exec';
 
 function cleanPhoneNumber(phone) {
   let cleaned = String(phone || '').replace(/[^\d]/g, '');

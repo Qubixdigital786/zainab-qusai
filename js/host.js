@@ -33,7 +33,8 @@
   const toastEl = byId('toast');
 
   const DEFAULT_SITE_URL = 'https://qusai-zainab.vercel.app';
-  const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxB5hj_rf5szxfrH1rSFV01JlMqOA1V9pr_reDMX90h77gZVrc61B-RFGSMYlzSg4COHQ/exec';
+  const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbyHWMTczPqpbYYxEsYcLBo_VfbAN7EGwXzARqweFx8fUC6LMLB_IbosJnb0_P4OmkDdkQ/exec';
+  const RETIRED_SHEET_ID = 'AKfycbxB5hj_rf5szxfrH1rSFV01JlMqOA1V9pr_reDMX90h77gZVrc61B-RFGSMYlzSg4COHQ';
   const WEDDING_OVER_TS = Date.parse('2027-01-14T00:00:00+05:30');
 
   let allGuests = [];
@@ -92,7 +93,12 @@
   }
 
   function getCustomSheetUrl() {
-    return (localStorage.getItem('wedding_sheet_webapp_url') || '').trim();
+    const val = (localStorage.getItem('wedding_sheet_webapp_url') || '').trim();
+    if (val.includes(RETIRED_SHEET_ID)) {
+      localStorage.removeItem('wedding_sheet_webapp_url');
+      return '';
+    }
+    return val;
   }
 
   function getSheetUrl() {

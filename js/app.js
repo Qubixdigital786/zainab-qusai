@@ -256,8 +256,9 @@ function initRSVP() {
     }
 
     // 2. Direct Google Spreadsheet Web App query (works across all browsers, protocols, and file:///)
-    const DEFAULT_SHEET = 'https://script.google.com/macros/s/AKfycbxB5hj_rf5szxfrH1rSFV01JlMqOA1V9pr_reDMX90h77gZVrc61B-RFGSMYlzSg4COHQ/exec';
-    const sUrl = localStorage.getItem('wedding_sheet_webapp_url') || DEFAULT_SHEET;
+    const DEFAULT_SHEET = 'https://script.google.com/macros/s/AKfycbyHWMTczPqpbYYxEsYcLBo_VfbAN7EGwXzARqweFx8fUC6LMLB_IbosJnb0_P4OmkDdkQ/exec';
+    const storedSheet = localStorage.getItem('wedding_sheet_webapp_url');
+    const sUrl = (storedSheet && !storedSheet.includes('AKfycbxB5hj_rf5szxfrH1rSFV01JlMqOA1V9pr_reDMX90h77gZVrc61B-RFGSMYlzSg4COHQ')) ? storedSheet : DEFAULT_SHEET;
     if (sUrl) {
       try {
         const resp = await fetch(`${sUrl}?action=read_guest&token=${encodeURIComponent(inviteToken)}`);
@@ -322,8 +323,9 @@ function initRSVP() {
         token: inviteToken
       };
 
-      const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxB5hj_rf5szxfrH1rSFV01JlMqOA1V9pr_reDMX90h77gZVrc61B-RFGSMYlzSg4COHQ/exec';
-      const sheetWebapp = localStorage.getItem('wedding_sheet_webapp_url') || localStorage.getItem('wedding_sheet_url') || DEFAULT_SHEET_URL;
+      const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbyHWMTczPqpbYYxEsYcLBo_VfbAN7EGwXzARqweFx8fUC6LMLB_IbosJnb0_P4OmkDdkQ/exec';
+      const customSheet = localStorage.getItem('wedding_sheet_webapp_url') || localStorage.getItem('wedding_sheet_url');
+      const sheetWebapp = (customSheet && !customSheet.includes('AKfycbxB5hj_rf5szxfrH1rSFV01JlMqOA1V9pr_reDMX90h77gZVrc61B-RFGSMYlzSg4COHQ')) ? customSheet : DEFAULT_SHEET_URL;
 
       try {
         let savedViaApi = false;
