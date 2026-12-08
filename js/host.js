@@ -390,18 +390,25 @@
   }
 
   async function fetchGuests() {
-    if (window.location.protocol === 'file:') {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 9000);
       try {
-        const data = await hostRequest('guests', { method: 'GET' });
+        const data = await hostRequest('guests', { method: 'GET', signal: controller.signal });
         useSheetFallback = false;
         return data;
-      } catch (_) {
-        useSheetFallback = true;
-        return await callSheetApi(getSheetUrl(), { action: 'get_guests' });
+      } finally {
+        clearTimeout(timer);
       }
+    } catch (apiErr) {
+      if (window.location.protocol === 'file:') {
+        useSheetFallback = true;
+      } else {
+        // Vercel timed out (>10s) due to slow Google Apps Script cold start; load directly from Sheet in browser
+        useSheetFallback = false;
+      }
+      return await callSheetApi(getSheetUrl(), { action: 'get_guests' });
     }
-    useSheetFallback = false;
-    return await hostRequest('guests', { method: 'GET' });
   }
 
   async function loadDirectory() {
@@ -980,9 +987,9 @@
   async function initConnection() {
     updateSiteBadge();
     updateDownloadLinks();
-    await loadDirectory();
-    loadSchedule();
     checkGateway();
+    loadSchedule();
+    await loadDirectory();
   }
 
   initBulkImporter();
