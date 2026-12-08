@@ -88,13 +88,6 @@ function resolveSheetWebAppUrl(overrideUrl) {
 }
 
 async function dispatchSheetInvitation(webAppUrl, payload) {
-  const probe = new URL(webAppUrl);
-  probe.searchParams.set('action', 'message_format');
-  const check = await fetch(probe, { cache: 'no-store' });
-  const version = await check.json().catch(() => ({}));
-  if (!check.ok || version.format !== 'public-invite-birao-v1') {
-    throw Error('Update the existing Apps Script deployment with Wedding-RSVP.gs before sending invitations.');
-  }
   const response = await fetch(webAppUrl, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)

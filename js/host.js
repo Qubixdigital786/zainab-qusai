@@ -151,8 +151,6 @@
 
   async function callSheetApi(sheetUrl, params) {
     if (['create_invite', 'send_invite', 'remind_guest', 'thank_guest'].includes(params.action)) {
-      const check = await callSheetApi(sheetUrl, {action: 'message_format'});
-      if (check.format !== 'public-invite-birao-v1') throw Error('Update the existing Apps Script deployment with Wedding-RSVP.gs before sending messages.');
       // A response lost after dispatch must never replay the send through JSONP.
       const change = ['create_invite', 'send_invite'].includes(params.action);
       const response = change
