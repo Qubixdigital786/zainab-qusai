@@ -391,65 +391,72 @@
   }
 
   async function fetchGuests() {
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 9000);
-      try {
-        const data = await hostRequest('guests', { method: 'GET', signal: controller.signal });
-        useSheetFallback = false;
-        return data;
-      } finally {
-        clearTimeout(timer);
-      }
-    } catch (apiErr) {
-      if (window.location.protocol === 'file:') {
-        useSheetFallback = true;
-      } else {
-        // Vercel timed out (>10s) due to slow Google Apps Script cold start; load directly from Sheet in browser
-        useSheetFallback = false;
-      }
-      return await callSheetApi(getSheetUrl(), { action: 'get_guests' });
+    if (isLocalServer() && window.location.protocol !== 'file:') {
+      useSheetFallback = false;
+      return await hostRequest('guests', { method: 'GET' });
     }
+    // On Vercel/static hosting, query Google Apps Script directly to avoid Vercel's 10s serverless timeout
+    useSheetFallback = false;
+    return await callSheetApi(getSheetUrl(), { action: 'get_guests' });
+  }
+
+  function applyDirectoryData(data) {
+    allGuests = Array.isArray(data.guests) ? data.guests : [];
+    const s = computeStats(allGuests, data.stats);
+
+    byId('m-total-guests').textContent = s.totalGuests ?? allGuests.length;
+    byId('m-total-invited').textContent = s.totalAllocated ?? 0;
+    byId('m-sent-wa').textContent = s.invitesSent ?? 0;
+    byId('m-attending').textContent = s.attending ?? 0;
+    byId('m-confirmed-heads').textContent = s.totalConfirmed ?? 0;
+    byId('m-declined').textContent = s.declined ?? 0;
+    byId('guest-count-tag').textContent = `${allGuests.length} Guest${allGuests.length === 1 ? '' : 's'} Recorded`;
+
+    if (useSheetFallback) setSheetBadge('Database: Google Spreadsheet', 'sheet');
+    else if (isLocalServer()) setSheetBadge('Database: Local Excel & JSON', 'local');
+    else if (data.scriptVersion >= 2) {
+      setSheetBadge('Database: Google Spreadsheet (Updated)', 'local');
+      showAlert(actionStatus, '');
+    } else {
+      setSheetBadge('⚠️ Apps Script Old Version (Redeploy Manage Deployments)', 'warn');
+      showAlert(
+        actionStatus,
+        '⚠️ Your Google Apps Script Web App is still on the OLD deployment, so it still sends the old WhatsApp RSVP confirmation. In Google Sheets → Extensions → Apps Script: remove any duplicate old .gs code, paste Wedding-RSVP.gs, Save, then click Deploy → Manage deployments → Edit (✏️) → Version: New version → Deploy.',
+        'error'
+      );
+    }
+
+    renderTable(allGuests);
   }
 
   async function loadDirectory() {
+    // Show cached guests immediately while fresh data loads from Google Sheet
+    if (!allGuests.length) {
+      try {
+        const cached = JSON.parse(localStorage.getItem('wedding_guests_cache') || 'null');
+        if (cached && Array.isArray(cached.guests) && cached.guests.length) {
+          applyDirectoryData(cached);
+        }
+      } catch (_) {}
+    }
+
     try {
       const data = await fetchGuests();
-      allGuests = Array.isArray(data.guests) ? data.guests : [];
-      const s = computeStats(allGuests, data.stats);
-
-      byId('m-total-guests').textContent = s.totalGuests ?? allGuests.length;
-      byId('m-total-invited').textContent = s.totalAllocated ?? 0;
-      byId('m-sent-wa').textContent = s.invitesSent ?? 0;
-      byId('m-attending').textContent = s.attending ?? 0;
-      byId('m-confirmed-heads').textContent = s.totalConfirmed ?? 0;
-      byId('m-declined').textContent = s.declined ?? 0;
-      byId('guest-count-tag').textContent = `${allGuests.length} Guest${allGuests.length === 1 ? '' : 's'} Recorded`;
-
-      if (useSheetFallback) setSheetBadge('Database: Google Spreadsheet', 'sheet');
-      else if (isLocalServer()) setSheetBadge('Database: Local Excel & JSON', 'local');
-      else if (data.scriptVersion >= 2) {
-        setSheetBadge('Database: Google Spreadsheet (Updated)', 'local');
-        showAlert(actionStatus, '');
-      } else {
-        setSheetBadge('⚠️ Apps Script Old Version (Redeploy Manage Deployments)', 'warn');
-        showAlert(
-          actionStatus,
-          '⚠️ Your Google Apps Script Web App is still on the OLD deployment, so it still sends the old WhatsApp RSVP confirmation. In Google Sheets → Extensions → Apps Script: remove any duplicate old .gs code, paste Wedding-RSVP.gs, Save, then click Deploy → Manage deployments → Edit (✏️) → Version: New version → Deploy.',
-          'error'
-        );
-      }
-
-      renderTable(allGuests);
+      try {
+        localStorage.setItem('wedding_guests_cache', JSON.stringify(data));
+      } catch (_) {}
+      applyDirectoryData(data);
     } catch (err) {
-      setSheetBadge('Connection Needed', 'warn');
-      tbody.innerHTML = `
-        <tr>
-          <td colspan="8" style="text-align: center; padding: 28px 16px; color: #9c2727;">
-            Could not load guest list: ${escapeHtml(err.message)}
-          </td>
-        </tr>
-      `;
+      if (!allGuests.length) {
+        setSheetBadge('Connection Needed', 'warn');
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" style="text-align: center; padding: 28px 16px; color: #9c2727;">
+              Could not load guest list: ${escapeHtml(err.message)}
+            </td>
+          </tr>
+        `;
+      }
     }
   }
 
