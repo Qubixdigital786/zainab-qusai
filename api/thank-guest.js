@@ -49,6 +49,12 @@ module.exports = async function handler(req, res) {
 
   const webAppUrl = resolveSheetWebAppUrl(req.headers['x-sheet-url']);
   try {
+    // Fast path: if guest phone & name are provided, send directly via OpenWA (<0.5s)
+    if (body.phone && body.name) {
+      await sendWhatsApp(body.phone, postWeddingThankYouText(body.name), `${token}:wedding-thanks`);
+      return res.status(200).json({ success: true, sentCount: 1, status: 'Sent' });
+    }
+
     const url = new URL(webAppUrl);
     url.search = new URLSearchParams({ action: 'thank_guest', token, requestId });
     const response = await fetch(url);

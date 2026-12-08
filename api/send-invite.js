@@ -49,26 +49,42 @@ module.exports = async function handler(req, res) {
   const siteBase = (body.siteUrl || (req.headers.host ? `${req.headers['x-forwarded-proto'] || 'https'}://${req.headers.host}` : 'https://qusai-zainab.vercel.app')).replace(/\/+$/, '');
 
   try {
-    // Look up guest from Sheet & send directly via OpenWA using actual site URL + clean message template
-    const listResp = await fetch(`${webAppUrl}?action=get_guests`);
-    const listData = await listResp.json();
-    const guest = (listData.guests || []).find(g => g.token === token || g.id === token);
+    let guest = null;
+    if (body.phone && body.name) {
+      guest = {
+        token,
+        name: body.name,
+        phone: body.phone,
+        gentsAllocated: body.gentsAllocated ?? 2,
+        ladiesAllocated: body.ladiesAllocated ?? 2
+      };
+    } else {
+      // Fallback lookup if caller didn't supply guest details
+      const listResp = await fetch(`${webAppUrl}?action=get_guests`);
+      const listData = await listResp.json();
+      guest = (listData.guests || []).find(g => g.token === token || g.id === token);
+    }
     if (!guest || !guest.phone) {
       return res.status(404).json({ error: 'Guest or WhatsApp number not found.' });
     }
 
-    const inviteUrl = `${siteBase}/?invite=${encodeURIComponent(guest.token || guest.id)}`;
+    const inviteUrl = `${siteBase}/?invite=${encodeURIComponent(guest.token || guest.id || token)}`;
     const inviteMsg = invitationText(guest.name, guest.gentsAllocated ?? 2, guest.ladiesAllocated ?? 2, inviteUrl);
     const waResult = await sendWhatsApp(guest.phone, inviteMsg);
 
-    // Best-effort mark invite sent in Sheet without letting old Apps Script send another message
-    try {
-      await fetch(webAppUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'send_invite', token: guest.token || guest.id, siteUrl: siteBase, skipWhatsApp: true })
-      });
-    } catch (_) {}
+    // If caller handles Sheet sync in background (fast mode), return immediately
+    if (!body.skipSheetSync) {
+      try {
+        const controller = new AbortController();
+        const t = setTimeout(() => controller.abort(), 3000);
+        await fetch(webAppUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({ action: 'send_invite', token: guest.token || guest.id || token, siteUrl: siteBase, skipWhatsApp: true })
+        }).finally(() => clearTimeout(t));
+      } catch (_) {}
+    }
 
     return res.status(200).json({ success: true, status: 'Sent', url: inviteUrl, waResult });
   } catch (err) {

@@ -23,6 +23,7 @@
   const sheetText = byId('sheet-text');
   const tbody = byId('guests-tbody');
   const btnRemind = byId('btn-send-reminders');
+  const btnResendPending = byId('btn-resend-pending-invites');
   const btnThankYou = byId('btn-send-thank-yous');
   const configBox = byId('config-box');
   const adminKeyInput = byId('admin-key');
@@ -659,7 +660,15 @@
           } else {
             await hostRequest('send-invite', {
               method: 'POST',
-              body: JSON.stringify({ id: token, token, phone: guest.phone, siteUrl: getSiteBaseUrl() })
+              body: JSON.stringify({
+                id: token,
+                token,
+                name: guest.name,
+                phone: guest.phone,
+                gentsAllocated: guest.gentsAllocated,
+                ladiesAllocated: guest.ladiesAllocated,
+                siteUrl: getSiteBaseUrl()
+              })
             });
           }
           showToast(`✓ WhatsApp invitation sent to ${guest.name}!`, 4000);
@@ -683,7 +692,7 @@
             ? await callSheetApi(getSheetUrl(), { action: 'remind_guest', token, requestId })
             : await hostRequest('remind-guest', {
                 method: 'POST',
-                body: JSON.stringify({ token, requestId, siteUrl: getSiteBaseUrl() })
+                body: JSON.stringify({ token, name: guest.name, phone: guest.phone, requestId, siteUrl: getSiteBaseUrl() })
               });
           if (result.success !== true) throw Error(result.error || 'Reminder was not confirmed.');
           showToast(result.sentCount ? `✓ Reminder sent to ${guest.name}` : `Reminder already sent to ${guest.name}`);
@@ -711,7 +720,7 @@
             ? await callSheetApi(getSheetUrl(), { action: 'thank_guest', token })
             : await hostRequest('thank-guest', {
                 method: 'POST',
-                body: JSON.stringify({ token, requestId: 'wedding-thanks' })
+                body: JSON.stringify({ token, name: guest.name, phone: guest.phone, requestId: 'wedding-thanks' })
               });
           if (result.success !== true) throw Error(result.error || 'Could not send thank-you message.');
           showToast(result.sentCount ? `✓ Post-wedding thank-you sent to ${guest.name}` : `Already sent to ${guest.name}`);
@@ -810,7 +819,7 @@
               ? await callSheetApi(getSheetUrl(), { action: 'remind_guest', token, requestId })
               : await hostRequest('remind-guest', {
                   method: 'POST',
-                  body: JSON.stringify({ token, requestId })
+                  body: JSON.stringify({ token, name: g.name, phone: g.phone, requestId })
                 });
             if (!data.success) throw Error(data.error || 'Failed');
             sentCount++;
@@ -833,6 +842,74 @@
       } finally {
         btnRemind.disabled = false;
         btnRemind.innerHTML = '<span>☀️ Send Morning Reminders (Manual)</span>';
+      }
+    });
+  }
+
+  // Bulk Resend Invites (ONLY to guests who have NOT filled RSVP yet)
+  if (btnResendPending) {
+    btnResendPending.addEventListener('click', async () => {
+      const pending = allGuests.filter(g => {
+        const status = String(g.rsvpStatus || '').trim();
+        const isFilled = status === 'Yes' || status === 'No' || status.includes('قبول') || status.includes('معذرت');
+        return !isFilled && g.phone;
+      });
+      if (!pending.length) {
+        showAlert(actionStatus, 'All guests with WhatsApp numbers have already filled their RSVP!', 'success');
+        showToast('No pending-RSVP guests to resend');
+        return;
+      }
+
+      if (!confirm(`Resend individual WhatsApp invitations to ${pending.length} guest(s) who have NOT filled their RSVP yet? (Guests who already responded will be skipped.)`)) {
+        return;
+      }
+
+      btnResendPending.disabled = true;
+      btnResendPending.textContent = 'Resending Invites...';
+      let sentCount = 0, failedCount = 0;
+
+      try {
+        for (let i = 0; i < pending.length; i++) {
+          const g = pending[i];
+          const token = g.token || g.id;
+          showAlert(actionStatus, `Resending invite ${i + 1} of ${pending.length} to ${g.name} (pending RSVP only)…`, 'success');
+          try {
+            const data = useSheetFallback
+              ? await callSheetApi(getSheetUrl(), { action: 'send_invite', token, siteUrl: getSiteBaseUrl() })
+              : await hostRequest('send-invite', {
+                  method: 'POST',
+                  body: JSON.stringify({
+                    id: token,
+                    token,
+                    name: g.name,
+                    phone: g.phone,
+                    gentsAllocated: g.gentsAllocated,
+                    ladiesAllocated: g.ladiesAllocated,
+                    siteUrl: getSiteBaseUrl(),
+                    skipSheetSync: true
+                  })
+                });
+            if (!data.success) throw Error(data.error || 'Failed');
+            sentCount++;
+          } catch (_) {
+            failedCount++;
+          }
+          if (i < pending.length - 1) {
+            const delayMs = (sentCount > 0 && sentCount % 15 === 0) ? 20000 : (4500 + Math.floor(Math.random() * 3000));
+            showAlert(actionStatus, `Sent ${sentCount} of ${pending.length} · Waiting ${Math.round(delayMs / 1000)}s anti-ban delay…`, 'success');
+            await sleep(delayMs);
+          }
+        }
+        const msg = `✓ Resent individual invites to ${sentCount} pending-RSVP guest(s)` + (failedCount ? ` (${failedCount} failed)` : '') + '.';
+        showAlert(actionStatus, msg, 'success');
+        showToast(msg, 4500);
+        await loadDirectory();
+      } catch (err) {
+        showAlert(actionStatus, 'Resend error: ' + err.message, 'error');
+        showToast('Error: ' + err.message, 5000);
+      } finally {
+        btnResendPending.disabled = false;
+        btnResendPending.innerHTML = '<span>🔄 Resend Invites (Pending RSVP Only)</span>';
       }
     });
   }
@@ -875,7 +952,7 @@
               ? await callSheetApi(getSheetUrl(), { action: 'thank_guest', token })
               : await hostRequest('thank-guest', {
                   method: 'POST',
-                  body: JSON.stringify({ token })
+                  body: JSON.stringify({ token, name: g.name, phone: g.phone })
                 });
             if (!data.success) throw Error(data.error || 'Failed');
             sentCount++;

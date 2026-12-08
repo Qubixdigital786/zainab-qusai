@@ -367,6 +367,28 @@ function initRSVP() {
 
       try {
         let savedViaApi = false;
+        const canFastSheetSync = Boolean(sheetWebapp && params.phone);
+        // Fire background keepalive Sheet sync immediately (with skipWhatsApp: true) so UI save is instant
+        if (canFastSheetSync && window.location.protocol.startsWith('http')) {
+          fetch(sheetWebapp, {
+            method: 'POST',
+            mode: 'no-cors',
+            keepalive: true,
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'rsvp',
+              token: inviteToken || '',
+              name: payload.name,
+              attending: payload.attending,
+              gents: payload.gents,
+              ladies: payload.ladies,
+              message: payload.message,
+              phone: params.phone || '',
+              skipWhatsApp: true
+            })
+          }).catch(() => {});
+        }
+
         // 1. Local / Vercel API backend sync first (if hosted on http/https)
         if (window.location.protocol.startsWith('http')) {
           const controller = new AbortController();
@@ -379,7 +401,7 @@ function initRSVP() {
               method: 'POST',
               headers: headers,
               signal: controller.signal,
-              body: JSON.stringify(payload)
+              body: JSON.stringify({ ...payload, skipSheetSync: canFastSheetSync })
             });
             const apiData = await apiResp.json().catch(() => ({}));
             if (apiResp.ok && apiData.saved !== false) savedViaApi = true;
@@ -391,7 +413,7 @@ function initRSVP() {
         }
 
         // 2. Fallback to direct Google Spreadsheet sync (for file:// or if API unavailable)
-        if (!savedViaApi && sheetWebapp) {
+        if (!savedViaApi && sheetWebapp && !canFastSheetSync) {
           try {
             await fetch(sheetWebapp, {
               method: 'POST',

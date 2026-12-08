@@ -115,9 +115,9 @@ module.exports = async function handler(req, res) {
     waPromise = Promise.resolve({ skipped: true, reason: 'already-confirmed' });
   }
 
-  // 2. Google Apps Script Web App Promise: run in parallel with WhatsApp dispatch
+  // 2. Google Apps Script Web App Promise: run in parallel with WhatsApp dispatch (skip if browser handles keepalive Sheet sync)
   let sheetPromise = null;
-  if (webAppUrl) {
+  if (webAppUrl && !(body.skipSheetSync && phone)) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
     sheetPromise = fetch(webAppUrl, {

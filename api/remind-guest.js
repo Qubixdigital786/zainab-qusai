@@ -50,7 +50,13 @@ module.exports = async function handler(req, res) {
   const webAppUrl = resolveSheetWebAppUrl(req.headers['x-sheet-url']);
 
   try {
-    // Try Google Apps Script endpoint first
+    // Fast path: if guest phone & name are provided, send directly via OpenWA (<0.5s)
+    if (body.phone && body.name) {
+      await sendWhatsApp(body.phone, reminderText(body.name), `${token}:${requestId}`);
+      return res.status(200).json({ success: true, sentCount: 1, status: 'Sent' });
+    }
+
+    // Try Google Apps Script endpoint
     const url = new URL(webAppUrl);
     url.search = new URLSearchParams({ action: 'remind_guest', token, requestId });
     const response = await fetch(url);
