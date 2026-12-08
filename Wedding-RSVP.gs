@@ -22,10 +22,10 @@ function invitationText(name, gents, ladies, link) {
     '*👰Zᴀɪɴᴀʙ Wᴇᴅꜱ Mᴜʟʟᴀ Qᴜꜱᴀɪ🤵*',
     "🗓️Date: *13th January Wednesday '2027*",
     `⭐ Invites:\n\n*Gents ( ${gents} )*\n\n*Ladies ( ${ladies} )*`,
-    `✨ *Open your personal invitation & RSVP:*\n${link}`,
+    `✨ *Open your personal invitation & RSVP:*\n\n${link}`,
     '*From MURTAZA SHABBIR BHAI GHASIA & Family*✨\n+91 96876 28226',
     'Izan Qubool Kari Aap Zaroor Padharjo. Shukran!',
-    '🪻*Kindly confirm your presence on RSVP*🪻'
+    '🪻 *Kindly confirm your presence on RSVP* 🪻'
   ].join('\n\n');
 }
 
