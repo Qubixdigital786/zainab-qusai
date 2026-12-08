@@ -86,7 +86,7 @@ function personalize() {
   if (cardGents) cardGents.textContent = params.gents;
   if (cardLadies) cardLadies.textContent = params.ladies;
 
-  if (rsvpName && params.isPersonalized) rsvpName.value = params.to;
+  if (rsvpName && params.isPersonalized && params.to !== 'Our Honoured Guest') rsvpName.value = params.to;
 
   // STRICT REQUIREMENT: Users can ONLY decrease or keep the count, NEVER increase beyond invited allocation!
   if (rsvpGents) {
@@ -273,8 +273,9 @@ function initRSVP() {
       });
     }
 
-    // 1. Try backend server / Vercel API first if on http/https
-    if (window.location.protocol.startsWith('http')) {
+    // 1. On localhost/local server, try /api/guest first
+    const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    if (isLocal && window.location.protocol.startsWith('http')) {
       try {
         const res = await fetch('/api/guest', {
           headers: { 'Authorization': 'Bearer ' + inviteToken, 'Content-Type': 'application/json' }
@@ -283,15 +284,25 @@ function initRSVP() {
       } catch (_) {}
     }
 
-    // 2. Direct Google Spreadsheet Web App query (works across all browsers, protocols, and file:///)
+    // 2. Direct Google Spreadsheet Web App query at millisecond 0 (avoids Vercel 10s timeout)
     const sUrl = getSheetWebAppUrl();
     if (sUrl) {
       try {
-        const resp = await fetch(`${sUrl}?action=read_guest&token=${encodeURIComponent(inviteToken)}`);
+        const resp = await fetch(`${sUrl}?action=read_guest&token=${encodeURIComponent(inviteToken)}`, { redirect: 'follow' });
         if (resp.ok) {
           const data = await resp.json();
           if (data && data.name) return data;
         }
+      } catch (_) {}
+    }
+
+    // 3. Fallback to /api/guest if direct Sheet fetch was blocked
+    if (!isLocal && window.location.protocol.startsWith('http')) {
+      try {
+        const res = await fetch('/api/guest', {
+          headers: { 'Authorization': 'Bearer ' + inviteToken, 'Content-Type': 'application/json' }
+        });
+        if (res.ok) return await res.json();
       } catch (_) {}
     }
 

@@ -381,25 +381,19 @@ function createWeddingInviteDirect(details) {
 
 function readWeddingInvite(token) {
   const sheet = tab_();
-  const records = sheet.getDataRange().getValues();
-  for (let i = 1; i < records.length; i++) {
-    const r = records[i];
-    if (r[COL.token] === token) {
-      return {
-        name: r[COL.name],
-        phone: r[COL.phone],
-        g: r[COL.g],
-        l: r[COL.l],
-        attendance: r[COL.attending],
-        reply_name: r[COL.reply],
-        rg: r[COL.rg] === '' ? null : r[COL.rg],
-        rl: r[COL.rl] === '' ? null : r[COL.rl],
-        note: r[COL.note],
-        revision: r[COL.revision]
-      };
-    }
-  }
-  throw Error('Invitation not found.');
+  const { row: r } = locate_(sheet, token);
+  return {
+    name: r[COL.name],
+    phone: r[COL.phone],
+    g: r[COL.g],
+    l: r[COL.l],
+    attendance: r[COL.attending],
+    reply_name: r[COL.reply],
+    rg: r[COL.rg] === '' ? null : r[COL.rg],
+    rl: r[COL.rl] === '' ? null : r[COL.rl],
+    note: r[COL.note],
+    revision: r[COL.revision]
+  };
 }
 
 function saveWeddingReply(token, data) {
