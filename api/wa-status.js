@@ -2,7 +2,7 @@
 const WA_CONFIG = {
   baseUrl: 'http://72.60.96.183:2886/api',
   apiKey: 'owa_k1_c55d4ca25c4d0166369ecd94a1b9a971248329b93fb4fbf990c2b855ba11656e',
-  instanceId: 'e602dbbd-ac7e-42db-81f5-0a18bd7cb75f'
+  instanceId: '97ff8b95-2372-4130-9c97-00d0b297b04a'
 };
 
 module.exports = async function handler(req, res) {

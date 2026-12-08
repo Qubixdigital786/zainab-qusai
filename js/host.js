@@ -81,15 +81,18 @@
     return window.location.protocol === 'file:' || h === 'localhost' || h === '127.0.0.1';
   }
 
+  function siteOrigin(value) {
+    try {
+      const u = new URL(value);
+      if (u.protocol === 'https:' && !u.username && !u.password && !u.port &&
+          u.pathname === '/' && !u.search && !u.hash && u.hostname.includes('.') &&
+          !/(^|\.)(google\.com|googleusercontent\.com|local)$|^[\d.]+$/.test(u.hostname)) return u.origin;
+    } catch (_) {}
+    return '';
+  }
+
   function getSiteBaseUrl() {
-    const custom = (localStorage.getItem('wedding_site_url') || '').trim();
-    if (custom && custom.startsWith('http') && !custom.includes('script.google.com')) {
-      return custom.replace(/\/+$/, '');
-    }
-    if (window.location.protocol.startsWith('http')) {
-      return window.location.origin;
-    }
-    return DEFAULT_SITE_URL;
+    return siteOrigin(localStorage.getItem('wedding_site_url')) || DEFAULT_SITE_URL;
   }
 
   function getCustomSheetUrl() {
@@ -146,7 +149,19 @@
     return data;
   }
 
-  function callSheetApi(sheetUrl, params) {
+  async function callSheetApi(sheetUrl, params) {
+    if (['create_invite', 'send_invite', 'remind_guest', 'thank_guest'].includes(params.action)) {
+      const check = await callSheetApi(sheetUrl, {action: 'message_format'});
+      if (check.format !== 'public-invite-birao-v1') throw Error('Update the existing Apps Script deployment with Wedding-RSVP.gs before sending messages.');
+      // A response lost after dispatch must never replay the send through JSONP.
+      const change = ['create_invite', 'send_invite'].includes(params.action);
+      const response = change
+        ? await fetch(sheetUrl, {method: 'POST', body: JSON.stringify(params)})
+        : await fetch(sheetUrl + '?' + new URLSearchParams(params));
+      const result = await response.json();
+      if (!response.ok || !result.success) throw Error(result.error || 'Check the guest directory for delivery status.');
+      return result;
+    }
     return new Promise((resolve, reject) => {
       const query = new URLSearchParams(params).toString();
       const sep = sheetUrl.includes('?') ? '&' : '?';
@@ -209,7 +224,11 @@
         siteConfigAlert.style.color = '#7f677d';
       }
     } else {
-      localStorage.setItem('wedding_site_url', val.replace(/\/+$/, ''));
+      if (!siteOrigin(val)) {
+        siteConfigAlert.textContent = 'Enter the public HTTPS wedding website address.';
+        return;
+      }
+      localStorage.setItem('wedding_site_url', siteOrigin(val));
       if (siteConfigAlert) {
         siteConfigAlert.textContent = '✓ Saved website URL: ' + val;
         siteConfigAlert.style.color = '#1e7039';
@@ -504,6 +523,7 @@
         phone: payload.phone,
         g: payload.gents,
         l: payload.ladies,
+        importOnly: payload.importOnly === true,
         siteUrl: getSiteBaseUrl()
       });
     }
@@ -569,7 +589,7 @@
           } else {
             showAlert(
               alertBox,
-              waStatus === 'Failed'
+              waStatus.startsWith('Queued') ? `Saved ${name}. WhatsApp invitation queued.` : waStatus === 'Failed'
                 ? `Saved "${name}", but WhatsApp delivery failed (${res.waResult?.error || 'check gateway'}). You can resend from the table.`
                 : `✓ Saved "${name}" & WhatsApp invitation sent to ${phone}!`,
               waStatus === 'Failed' ? 'error' : 'success'
@@ -947,7 +967,7 @@
         const link = res.url || (res.guest?.token ? getCleanInviteUrl(res.guest.token) : '');
         const waStatus = res.status || res.messageStatus || 'Sent';
         return {
-          message: waStatus === 'Failed'
+          message: res.skipped ? 'Already in the guest directory.' : waStatus.startsWith('Queued') ? 'Saved. WhatsApp invitation queued.' : waStatus === 'Failed'
             ? `Saved (${link}) — WhatsApp failed, click Invite in table`
             : `Sent ✓ (${link})`
         };

@@ -1,42 +1,4 @@
-const {invitationText, resolveSheetWebAppUrl} = require('../wedding-messages');
-// Vercel Serverless Function: Guest Directory & Invitation Dispatcher
-const WA_CONFIG = {
-  baseUrl: 'http://72.60.96.183:2886/api',
-  apiKey: 'owa_k1_c55d4ca25c4d0166369ecd94a1b9a971248329b93fb4fbf990c2b855ba11656e',
-  instanceId: 'e602dbbd-ac7e-42db-81f5-0a18bd7cb75f'
-};
-
-const SHEET_WEBAPP_URL = resolveSheetWebAppUrl();
-
-function cleanPhoneNumber(phone) {
-  if (!phone) return '';
-  let cleaned = String(phone).replace(/[^\d]/g, '');
-  if (cleaned.length === 10) cleaned = '91' + cleaned;
-  return cleaned;
-}
-
-async function sendWhatsApp(phone, text) {
-  const cleaned = cleanPhoneNumber(phone);
-  if (!cleaned) throw new Error('Invalid phone number');
-
-  const res = await fetch(`${WA_CONFIG.baseUrl}/sessions/${WA_CONFIG.instanceId}/messages/send-text`, {
-    method: 'POST',
-    headers: {
-      'X-API-Key': WA_CONFIG.apiKey,
-      'X-Requested-With': 'OpenWA-Dashboard',
-      'Content-Type': 'application/json',
-      'Accept': 'application/json'
-    },
-    body: JSON.stringify({
-      chatId: `${cleaned}@c.us`,
-      text: text
-    })
-  });
-
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.message || `WhatsApp gateway HTTP ${res.status}`);
-  return data;
-}
+const {resolveSheetWebAppUrl, publicSiteOrigin, dispatchSheetInvitation} = require('../wedding-messages');
 
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -92,104 +54,16 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ error: 'Guest name and WhatsApp number are required.' });
     }
 
-    const siteBase = (body.siteUrl || (req.headers.host ? `${req.headers['x-forwarded-proto'] || 'https'}://${req.headers.host}` : 'https://qusai-zainab.vercel.app')).replace(/\/+$/, '');
-    const cleaned = cleanPhoneNumber(body.phone);
-    const gents = Math.max(0, parseInt(body.gents ?? body.g ?? 2, 10));
-    const ladies = Math.max(0, parseInt(body.ladies ?? body.l ?? 2, 10));
-
-    let sheetResult = null;
-    let inviteUrl = '';
-
-    if (webAppUrl) {
-      try {
-        const resp = await fetch(webAppUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'create_invite',
-            name: body.name.trim(),
-            phone: '+' + cleaned,
-            g: gents,
-            l: ladies,
-            siteUrl: siteBase,
-            skipWhatsApp: true
-          })
-        });
-        sheetResult = await resp.json();
-        if (sheetResult.token) {
-          inviteUrl = `${siteBase}/?invite=${encodeURIComponent(sheetResult.token)}`;
-        } else if (sheetResult.url) {
-          const tokenMatch = sheetResult.url.match(/invite=([a-f0-9]+)/i);
-          if (tokenMatch) {
-            inviteUrl = `${siteBase}/?invite=${tokenMatch[1]}`;
-          }
-        }
-      } catch (e) {
-        sheetResult = { error: e.message };
-      }
-    }
-
-    if (webAppUrl) {
-      if (!sheetResult || sheetResult.error || !inviteUrl) {
-        return res.status(502).json({ error: sheetResult?.error || 'Invitation could not be confirmed.' });
-      }
-      if (sheetResult.skipWhatsAppAck) {
-        const inviteMsg = invitationText(body.name.trim(), gents, ladies, inviteUrl);
-        let waResult = null;
-        let waStatus = 'Sent';
-        try {
-          waResult = await sendWhatsApp(cleaned, inviteMsg);
-        } catch (err) {
-          waResult = { error: err.message };
-          waStatus = 'Failed';
-        }
-        return res.status(200).json({
-          success: true,
-          url: inviteUrl,
-          status: waStatus,
-          guest: { name: body.name.trim(), phone: '+' + cleaned, gentsAllocated: gents, ladiesAllocated: ladies, inviteUrl },
-          waResult,
-          sheetResult
-        });
-      }
-      // Old Apps Script deployment executed create_invite without skipWhatsAppAck
-      return res.status(200).json({
-        success: true,
-        url: inviteUrl,
-        status: sheetResult.status || 'Sent',
-        needsAppsScriptUpdate: true,
-        guest: { name: body.name.trim(), phone: '+' + cleaned, gentsAllocated: gents, ladiesAllocated: ladies, inviteUrl },
-        sheetResult
-      });
-    }
-    if (!inviteUrl) {
-      const fallbackToken = Math.random().toString(36).substring(2) + Date.now().toString(36);
-      inviteUrl = `${siteBase}/?invite=${fallbackToken}`;
-    }
-
-    // Official WhatsApp Invitation Message
-    const inviteMsg = invitationText(body.name.trim(), gents, ladies, inviteUrl);
-
-    let waResult = null;
     try {
-      waResult = await sendWhatsApp(cleaned, inviteMsg);
-    } catch (err) {
-      waResult = { error: err.message };
+      const data = await dispatchSheetInvitation(webAppUrl, {
+        action: 'create_invite', name: body.name.trim(), phone: body.phone,
+        g: body.gents ?? body.g ?? 2, l: body.ladies ?? body.l ?? 2,
+        siteUrl: publicSiteOrigin(body.siteUrl), importOnly: body.importOnly === true
+      });
+      return res.status(200).json(data);
+    } catch (error) {
+      return res.status(502).json({ error: error.message });
     }
-
-    return res.status(200).json({
-      success: true,
-      url: inviteUrl,
-      guest: {
-        name: body.name.trim(),
-        phone: '+' + cleaned,
-        gentsAllocated: gents,
-        ladiesAllocated: ladies,
-        inviteUrl
-      },
-      waResult,
-      sheetResult
-    });
   }
 
   return res.status(405).json({ error: 'Method not allowed' });

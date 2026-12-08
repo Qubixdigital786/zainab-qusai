@@ -32,6 +32,23 @@
   <audio id="wedding-audio" autoplay loop preload="auto" playsinline webkit-playsinline>
     <source src="assets/wedding-audio.mp3" type="audio/mpeg">
   </audio>
+  <script>
+    (() => {
+      const music = document.getElementById('wedding-audio');
+      // Try the audible track immediately. If blocked, keep it at the beginning.
+      function playMusic() {
+        if (music.paused) music.play().catch(() => {});
+      }
+      const gestures = ['click', 'keydown', 'touchend', 'pointerup'];
+      for (const event of gestures) window.addEventListener(event, playMusic, {capture: true, passive: true});
+      music.addEventListener('playing', () => {
+        for (const event of gestures) window.removeEventListener(event, playMusic, true);
+      }, {once: true});
+      window.addEventListener('pageshow', playMusic, {once: true});
+      music.addEventListener('canplay', playMusic, {once: true});
+      playMusic();
+    })();
+  </script>
 
   <!-- Shared SVG Definitions (Gradients & Vector Masks) -->
   <svg class="svg-defs" aria-hidden="true" focusable="false" width="0" height="0">

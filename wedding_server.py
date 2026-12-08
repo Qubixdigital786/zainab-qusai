@@ -26,8 +26,8 @@ BOOK = ROOT / "Wedding-Guests.xlsx"
 HOST_KEY = ""
 SITE = os.environ.get("WEDDING_PUBLIC_URL", "http://localhost:8090").rstrip("/")
 GATEWAY = os.environ.get("OPENWA_BASE_URL", "http://72.60.96.183:2886").rstrip("/")
-SESSION = os.environ.get("OPENWA_SESSION", "e602dbbd-ac7e-42db-81f5-0a18bd7cb75f")
-WA_KEY = os.environ.get("OPENWA_API_KEY", "owa_k1_c55d4ca25c4d0166369ecd94a1b9a971248329b93fb4fbf990c2b855ba11656e")
+SESSION = os.environ.get("OPENWA_SESSION", "97ff8b95-2372-4130-9c97-00d0b297b04a")
+WA_KEY = os.environ.get("OPENWA_API_KEY", "")
 SHEET_URL = os.environ.get("WEDDING_SHEET_WEBHOOK", "")
 SHEET_SECRET = os.environ.get("WEDDING_SHEET_SECRET", "")
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
@@ -125,7 +125,7 @@ def create_invite(data):
             db.execute("INSERT INTO guest(token,phone,name,g,l,created,updated) VALUES(?,?,?,?,?,?,?)",
                        (token, phone, name, g, l, stamp(), stamp()))
             body = (f"Dear {name},\nYou are warmly invited to the wedding of Mulla Qusai and Zainab.\n"
-                    f"{EVENT}.\nYour invitation is for {g} gents and {l} ladies.\n"
+                    f"{EVENT}.\nGents (مرد): {g}\nLadies (بيراو): {l}\n"
                     f"View your invitation and RSVP here: {invitation_link(token)}")
             queue(db, token + "-invite", token, "Invitation", body)
             db.execute("UPDATE sync SET dirty=1")
@@ -159,7 +159,7 @@ def update_reply(token, data):
         rev = row["revision"] + 1
         db.execute("UPDATE guest SET reply_name=?,attendance=?,rg=?,rl=?,note=?,updated=?,revision=? WHERE token=?",
                    (name, attending, g, l, note, stamp(), rev, token))
-        thanks = (f"We look forward to seeing you. Confirmed: {g} gents and {l} ladies."
+        thanks = (f"We look forward to seeing you. Confirmed:\nGents (مرد): {g}\nLadies (بيراو): {l}"
                   if attending == "Yes" else "We will miss you and appreciate your duas.")
         queue(db, token + "-reply-" + str(rev), token, "Thank you",
               f"Shukran, {name}! We received your RSVP for Qusai and Zainab’s wedding. {thanks}")

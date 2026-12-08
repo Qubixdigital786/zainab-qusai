@@ -73,7 +73,7 @@ const WEDDING = {
   artwork: '1Qa5k7v6zF4w87gLEiD_CVNalq_cDAj9t',
   gateway: 'http://72.60.96.183:2886',
   apiKey: 'owa_k1_c55d4ca25c4d0166369ecd94a1b9a971248329b93fb4fbf990c2b855ba11656e',
-  instance: 'e602dbbd-ac7e-42db-81f5-0a18bd7cb75f',
+  instance: '97ff8b95-2372-4130-9c97-00d0b297b04a',
   tab: 'Wedding RSVPs',
   day: '2027-01-13',
   zone: 'Asia/Kolkata',

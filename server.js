@@ -24,11 +24,11 @@ const CSV_FILE = path.join(DATA_DIR, 'wedding_rsvps.csv');
 const gatewayOrigin = (process.env.OPENWA_BASE_URL || 'http://72.60.96.183:2886').replace(/\/+$/, '');
 const WA_CONFIG = {
   baseUrl: gatewayOrigin.endsWith('/api') ? gatewayOrigin : gatewayOrigin + '/api',
-  apiKey: process.env.OPENWA_API_KEY || 'owa_k1_c55d4ca25c4d0166369ecd94a1b9a971248329b93fb4fbf990c2b855ba11656e',
-  instanceId: process.env.OPENWA_SESSION || 'e602dbbd-ac7e-42db-81f5-0a18bd7cb75f'
+  apiKey: process.env.OPENWA_API_KEY || '',
+  instanceId: process.env.OPENWA_SESSION || '97ff8b95-2372-4130-9c97-00d0b297b04a'
 };
 
-const {invitationText, reminderText, thankYouText, postWeddingThankYouText, resolveSheetWebAppUrl} = require('./wedding-messages');
+const {invitationText, reminderText, thankYouText, postWeddingThankYouText, publicSiteOrigin, resolveSheetWebAppUrl} = require('./wedding-messages');
 
 // Event Details
 const SHEET_WEBAPP_URL = resolveSheetWebAppUrl();
@@ -372,7 +372,8 @@ async function checkWhatsAppStatus() {
 
 function getInvitationMessage(guest, host) {
   const base = host ? String(host).replace(/\/+$/, '') : '';
-  const link = base ? `${base}/?invite=${guest.token}` : guest.inviteUrl;
+  const origin = publicSiteOrigin(base) || 'https://qusai-zainab.vercel.app';
+  const link = `${origin}/?invite=${encodeURIComponent(guest.token)}`;
   return invitationText(guest.name, guest.gentsAllocated, guest.ladiesAllocated, link);
 }
 function getThankYouMessage(guest, status, gents, ladies) {
@@ -519,7 +520,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     const guests = loadGuests();
-    const host = body.siteUrl ? body.siteUrl.replace(/\/+$/, '') : (req.headers.host ? `${req.headers['x-forwarded-proto'] || 'http'}://${req.headers.host}` : `http://localhost:${PORT}`);
+    const host = publicSiteOrigin(body.siteUrl) || 'https://qusai-zainab.vercel.app';
     const cleanedPhone = cleanPhoneNumber(body.phone);
     const gCount = Number(body.gents ?? body.g ?? 2);
     const lCount = Number(body.ladies ?? body.l ?? 2);
@@ -610,7 +611,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 404, { error: 'Guest not found' });
     }
 
-    const host = body.siteUrl ? body.siteUrl.replace(/\/+$/, '') : (req.headers.host ? `${req.headers['x-forwarded-proto'] || 'http'}://${req.headers.host}` : `http://localhost:${PORT}`);
+    const host = publicSiteOrigin(body.siteUrl) || 'https://qusai-zainab.vercel.app';
     const msg = getInvitationMessage(guest, host);
 
     try {
@@ -819,7 +820,7 @@ const server = http.createServer(async (req, res) => {
       if (nextG + nextL < 1) {
         return sendJson(res, 400, {error:'At least 1 guest (Gents or Ladies) is required.'});
       }
-      const host = body.siteUrl ? String(body.siteUrl).replace(/\/+$/, '') : '';
+      const host = publicSiteOrigin(body.siteUrl) || 'https://qusai-zainab.vercel.app';
       const guest = updateGuest(target.token, current => {
         if (hasName) current.name = body.name.trim();
         if (cleanedPhone) current.phone = cleanedPhone;
