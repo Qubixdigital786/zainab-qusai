@@ -28,9 +28,19 @@ module.exports = async function handler(req, res) {
     }
 
     const data = await response.json();
+    const restriction = data.restriction || null;
+    let statusMsg = data.status || 'Offline';
+    if (restriction && restriction.kind === 'reachout_timelock') {
+      const until = restriction.expiresAt
+        ? new Date(restriction.expiresAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })
+        : '24h';
+      statusMsg = `Blocked until ${until} IST`;
+    }
     return res.status(200).json({
-      connected: data.status === 'ready',
-      status: data.status,
+      connected: data.status === 'ready' && !restriction,
+      status: statusMsg,
+      rawStatus: data.status,
+      restriction,
       phone: data.phone,
       pushName: data.pushName
     });

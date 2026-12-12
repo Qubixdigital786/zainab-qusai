@@ -339,7 +339,7 @@ function createWeddingInviteDirect(details) {
       const token = row[COL.token];
       const url = link_(token, name, siteUrlParam);
       if (details.skipWhatsApp) {
-        row[COL.sent] = 'Sent';
+        if (!row[COL.sent]) row[COL.sent] = 'Pending';
         writeRow_(sheet, idx, row);
         return { url, token, status: 'Pending', updated: true, skipWhatsAppAck: true };
       }
@@ -357,7 +357,7 @@ function createWeddingInviteDirect(details) {
     const row = [name, phone, g, l, 'Pending', '', '', '', '', nowText_(), '', '', '', token, 0, '[]', '', ''];
 
     if (details.skipWhatsApp) {
-      row[COL.sent] = 'Sent';
+      row[COL.sent] = 'Pending';
       writeRow_(sheet, sheet.getLastRow() + 1, row);
       return { url, token, status: 'Pending', skipWhatsAppAck: true };
     }
@@ -989,6 +989,7 @@ function doGet(e) {
   if (p.action === 'get_guests' || p.action === 'guests') {
     const sheet = tab_();
     const records = sheet.getDataRange().getValues().slice(1);
+    const baseSiteUrl = getTargetSiteUrl_();
     const guests = records.map((r, i) => ({
       id: r[COL.token] || ('g_' + (i + 1)),
       token: r[COL.token],
@@ -1007,7 +1008,7 @@ function doGet(e) {
       reminderSent: (r[COL.reminded] || '').startsWith('Sent'),
       attended: r[COL.attended] === 'Yes' || r[COL.attended] === true,
       postWeddingThankYouSent: (r[COL.postThanked] || '').startsWith('Sent'),
-      inviteUrl: link_(r[COL.token], r[COL.name])
+      inviteUrl: link_(r[COL.token], r[COL.name], baseSiteUrl)
     }));
 
     const stats = {

@@ -25,6 +25,11 @@
   const btnRemind = byId('btn-send-reminders');
   const btnResendPending = byId('btn-resend-pending-invites');
   const btnThankYou = byId('btn-send-thank-yous');
+  const btnRefreshDir = byId('btn-refresh-directory');
+  const guestSearch = byId('guest-search');
+  const guestFilter = byId('guest-filter');
+  const batchStartInp = byId('batch-start');
+  const batchLimitSel = byId('batch-limit');
   const configBox = byId('config-box');
   const adminKeyInput = byId('admin-key');
   const sheetWebappInput = byId('sheet-webapp-input');
@@ -42,6 +47,11 @@
   let editingToken = null;
   let toastTimer = null;
   let useSheetFallback = false;
+  let gatewayState = { connected: false, status: 'Checking...' };
+
+  function isGatewayBlockedError(msg) {
+    return /not connected|not ready|qr_ready|reachout|timelock|blocked|409|unavailable/i.test(String(msg || ''));
+  }
 
   const WA_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-5.46-4.45-9.92-9.91-9.92zm0 18.15c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.18 8.18 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24 4.54 0 8.24 3.7 8.24 8.24s-3.7 8.24-8.24 8.24zm4.52-6.17c-.25-.12-1.47-.72-1.7-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.24-1.48-1.39-1.73-.14-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.12-.14.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.4-.42-.56-.43h-.47c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.75.59.26 1.05.41 1.41.53.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.07.15-1.18-.06-.11-.22-.18-.47-.3z"/></svg>';
 
@@ -194,7 +204,7 @@
               script.remove();
               reject(new Error('Spreadsheet Web App timed out.'));
             }
-          }, 12000);
+          }, 25000);
 
           document.body.appendChild(script);
         });
@@ -339,19 +349,24 @@
         data = await callSheetApi(getSheetUrl(), { action: 'wa_status' });
       }
       if (data.connected) {
+        gatewayState = { connected: true, status: 'Ready', phone: data.phone };
         waBadge.className = 'status-badge';
         waBadge.querySelector('.dot').className = 'dot';
         waBadge.querySelector('.dot').style.background = '#28a745';
         waText.textContent = `WhatsApp Connected (${data.phone || 'Ready'})`;
       } else {
+        gatewayState = { connected: false, status: data.error || data.status || 'Offline', restriction: data.restriction || null };
         waBadge.className = 'status-badge err';
         waBadge.querySelector('.dot').className = 'dot err';
         waText.textContent = `WhatsApp Gateway: ${data.error || data.status || 'Offline'}`;
       }
+      return gatewayState;
     } catch (e) {
+      gatewayState = { connected: false, status: 'Unavailable' };
       waBadge.className = 'status-badge err';
       waBadge.querySelector('.dot').className = 'dot err';
       waText.textContent = 'WhatsApp Gateway: Unavailable';
+      return gatewayState;
     }
   }
 
@@ -426,10 +441,37 @@
       );
     }
 
-    renderTable(allGuests);
+    renderTable(getFilteredGuests());
   }
 
-  async function loadDirectory() {
+  function getFilteredGuests() {
+    const q = (guestSearch?.value || '').trim().toLowerCase();
+    const filterVal = guestFilter?.value || 'all';
+    return allGuests
+      .map((g, idx) => ({ ...g, _rowNum: idx + 1 }))
+      .filter(g => {
+        const status = String(g.rsvpStatus || '').trim();
+        const isAttending = status === 'Yes' || status.includes('قبول');
+        const isDeclined = status === 'No' || status.includes('معذرت');
+        if (filterVal === 'pending' && (isAttending || isDeclined)) return false;
+        if (filterVal === 'attending' && !isAttending) return false;
+        if (filterVal === 'declined' && !isDeclined) return false;
+        if (q) {
+          const hay = `${g.name || ''} ${g.phone || ''} ${g.message || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+  }
+
+  if (guestSearch) guestSearch.addEventListener('input', () => renderTable(getFilteredGuests()));
+  if (guestFilter) guestFilter.addEventListener('change', () => renderTable(getFilteredGuests()));
+
+  async function loadDirectory(manualRefresh = false) {
+    if (btnRefreshDir && manualRefresh) {
+      btnRefreshDir.disabled = true;
+      btnRefreshDir.textContent = 'Refreshing...';
+    }
     // Show cached guests immediately while fresh data loads from Google Sheet
     if (!allGuests.length) {
       try {
@@ -446,27 +488,44 @@
         localStorage.setItem('wedding_guests_cache', JSON.stringify(data));
       } catch (_) {}
       applyDirectoryData(data);
+      if (manualRefresh) showToast(`✓ Refreshed (${data.guests?.length || 0} guests, ${data.stats?.attending || 0} attending)`);
     } catch (err) {
       if (!allGuests.length) {
         setSheetBadge('Connection Needed', 'warn');
         tbody.innerHTML = `
           <tr>
-            <td colspan="8" style="text-align: center; padding: 28px 16px; color: #9c2727;">
+            <td colspan="9" style="text-align: center; padding: 28px 16px; color: #9c2727;">
               Could not load guest list: ${escapeHtml(err.message)}
             </td>
           </tr>
         `;
+      } else {
+        setSheetBadge('⚠️ Cached Data (Click 🔄 Refresh)', 'warn');
+        showToast('Live Google Sheet refresh timed out — showing saved cache. Click 🔄 Refresh.', 5000);
+      }
+    } finally {
+      if (btnRefreshDir) {
+        btnRefreshDir.disabled = false;
+        btnRefreshDir.textContent = '🔄 Refresh';
       }
     }
   }
 
+  if (btnRefreshDir) {
+    btnRefreshDir.addEventListener('click', () => loadDirectory(true));
+  }
+
   function renderTable(list) {
     if (!list.length) {
-      tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: #826a7e; padding: 24px;">No guests added yet. Create an invitation on the left or upload an Excel/CSV sheet above!</td></tr>';
+      const emptyMsg = allGuests.length
+        ? 'No guests match your search/filter.'
+        : 'No guests added yet. Create an invitation on the left or upload an Excel/CSV sheet above!';
+      tbody.innerHTML = `<tr><td colspan="9" style="text-align: center; color: #826a7e; padding: 24px;">${emptyMsg}</td></tr>`;
       return;
     }
 
-    tbody.innerHTML = list.map(g => {
+    tbody.innerHTML = list.map((g, i) => {
+      const rowNum = g._rowNum || (i + 1);
       const token = g.token || g.id;
       const isAttending = g.rsvpStatus === 'Yes' || String(g.rsvpStatus).includes('قبول');
       const isDeclined = g.rsvpStatus === 'No' || String(g.rsvpStatus).includes('معذرت');
@@ -492,6 +551,7 @@
 
       return `
         <tr>
+          <td style="color: #7f677d; font-size: 12.5px;">${rowNum}</td>
           <td>
             <strong>${escapeHtml(g.name)}</strong>
             ${g.message ? `<div style="font-size: 12px; color: #6d546b; font-style: italic; margin-top: 2px;">💬 "${escapeHtml(g.message)}"</div>` : ''}
@@ -796,8 +856,35 @@
     });
   }
 
-  // Bulk Manual Morning Reminders (Anti-Ban Paced Guest-by-Guest)
+  // Bulk Manual Morning Reminders, Resend Invites & Thank-Yous (Safe Batching + Auto-Stop on Disconnect)
   const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  async function runPacedWaBatch({ items, label, sendOne, startOffset = 0 }) {
+    let sentCount = 0, failedCount = 0, stoppedReason = '';
+    for (let i = 0; i < items.length; i++) {
+      const g = items[i];
+      const posLabel = `${i + 1} of ${items.length}` + (startOffset ? ` (Pending #${startOffset + i + 1})` : '');
+      showAlert(actionStatus, `${label} ${posLabel}: ${g.name}…`, 'success');
+      try {
+        const data = await sendOne(g);
+        if (!data || data.success === false) throw Error(data?.error || 'Failed');
+        sentCount++;
+      } catch (err) {
+        failedCount++;
+        if (isGatewayBlockedError(err?.message)) {
+          stoppedReason = `Stopped at ${posLabel} (${g.name}) because WhatsApp disconnected/blocked: ${err.message}`;
+          break;
+        }
+      }
+      if (i < items.length - 1) {
+        const delayMs = (sentCount > 0 && sentCount % 10 === 0) ? 30000 : (12000 + Math.floor(Math.random() * 8000));
+        showAlert(actionStatus, `Sent ${sentCount} of ${items.length} · Waiting ${Math.round(delayMs / 1000)}s safe anti-ban delay…`, 'success');
+        await sleep(delayMs);
+      }
+    }
+    return { sentCount, failedCount, stoppedReason };
+  }
+
   if (btnRemind) {
     btnRemind.addEventListener('click', async () => {
       const confirmed = allGuests.filter(g => (g.rsvpStatus === 'Yes' || String(g.rsvpStatus).includes('قبول')) && g.phone);
@@ -807,41 +894,39 @@
         return;
       }
 
-      if (!confirm(`Send individual Reminder on WhatsApp to ${confirmed.length} confirmed attending guest(s) with 4–7s anti-ban delay between each?`)) {
+      const gw = await checkGateway();
+      if (!gw.connected) {
+        showAlert(actionStatus, `Cannot send: WhatsApp Gateway is ${gw.status}. Reconnect or wait for restriction to clear first.`, 'error');
+        return;
+      }
+
+      if (!confirm(`Send individual Reminder on WhatsApp to ${confirmed.length} confirmed attending guest(s) with 12–20s safe anti-ban delay between each?`)) {
         return;
       }
 
       btnRemind.disabled = true;
       btnRemind.textContent = 'Sending Reminders...';
       const requestId = globalThis.crypto?.randomUUID?.() || ('batch-rem-' + Date.now());
-      let sentCount = 0, failedCount = 0;
 
       try {
-        for (let i = 0; i < confirmed.length; i++) {
-          const g = confirmed[i];
-          const token = g.token || g.id;
-          showAlert(actionStatus, `Sending reminder ${i + 1} of ${confirmed.length} to ${g.name} (anti-ban delay active)…`, 'success');
-          try {
-            const data = useSheetFallback
-              ? await callSheetApi(getSheetUrl(), { action: 'remind_guest', token, requestId })
-              : await hostRequest('remind-guest', {
+        const { sentCount, failedCount, stoppedReason } = await runPacedWaBatch({
+          items: confirmed,
+          label: 'Sending reminder',
+          sendOne: g => {
+            const token = g.token || g.id;
+            return useSheetFallback
+              ? callSheetApi(getSheetUrl(), { action: 'remind_guest', token, requestId })
+              : hostRequest('remind-guest', {
                   method: 'POST',
                   body: JSON.stringify({ token, name: g.name, phone: g.phone, requestId })
                 });
-            if (!data.success) throw Error(data.error || 'Failed');
-            sentCount++;
-          } catch (_) {
-            failedCount++;
           }
-          if (i < confirmed.length - 1) {
-            const delayMs = (sentCount > 0 && sentCount % 15 === 0) ? 20000 : (4500 + Math.floor(Math.random() * 3000));
-            showAlert(actionStatus, `Sent ${sentCount} of ${confirmed.length} · Waiting ${Math.round(delayMs / 1000)}s anti-ban delay…`, 'success');
-            await sleep(delayMs);
-          }
-        }
-        const msg = `✓ Individual reminders sent to ${sentCount} guest(s)` + (failedCount ? ` (${failedCount} failed)` : '') + '.';
-        showAlert(actionStatus, msg, 'success');
-        showToast(msg, 4500);
+        });
+        const msg = stoppedReason
+          ? `⚠️ ${stoppedReason} (${sentCount} sent before pause).`
+          : `✓ Individual reminders sent to ${sentCount} guest(s)` + (failedCount ? ` (${failedCount} failed)` : '') + '.';
+        showAlert(actionStatus, msg, stoppedReason ? 'error' : 'success');
+        showToast(msg, 5000);
         await loadDirectory();
       } catch (err) {
         showAlert(actionStatus, 'Reminder error: ' + err.message, 'error');
@@ -853,7 +938,7 @@
     });
   }
 
-  // Bulk Resend Invites (ONLY to guests who have NOT filled RSVP yet)
+  // Bulk Resend Invites (Safe Batching, ONLY to guests who have NOT filled RSVP yet)
   if (btnResendPending) {
     btnResendPending.addEventListener('click', async () => {
       const pending = allGuests.filter(g => {
@@ -867,23 +952,39 @@
         return;
       }
 
-      if (!confirm(`Resend individual WhatsApp invitations to ${pending.length} guest(s) who have NOT filled their RSVP yet? (Guests who already responded will be skipped.)`)) {
+      const gw = await checkGateway();
+      if (!gw.connected) {
+        showAlert(actionStatus, `Cannot send yet: WhatsApp Gateway is "${gw.status}". Wait until the block expires / reconnect QR in OpenWA first.`, 'error');
+        showToast(`WhatsApp is ${gw.status}`, 5000);
+        return;
+      }
+
+      const startIdx = Math.max(1, parseInt(batchStartInp?.value || '1', 10) || 1) - 1;
+      const limit = Math.max(1, Math.min(50, parseInt(batchLimitSel?.value || '25', 10) || 25));
+      if (startIdx >= pending.length) {
+        showAlert(actionStatus, `Start Pending # (${startIdx + 1}) is past the total pending guests (${pending.length}). Reset Start # to 1 or check filter.`, 'error');
+        return;
+      }
+
+      const batch = pending.slice(startIdx, startIdx + limit);
+      const endNum = startIdx + batch.length;
+      if (!confirm(`Send safe batch of ${batch.length} WhatsApp invite(s) (Pending #${startIdx + 1} to #${endNum} of ${pending.length}, 12–20s delay)?\n\nFirst guest: ${batch[0].name}\nLast guest in batch: ${batch[batch.length - 1].name}`)) {
         return;
       }
 
       btnResendPending.disabled = true;
-      btnResendPending.textContent = 'Resending Invites...';
-      let sentCount = 0, failedCount = 0;
+      btnResendPending.textContent = 'Sending Safe Batch...';
 
       try {
-        for (let i = 0; i < pending.length; i++) {
-          const g = pending[i];
-          const token = g.token || g.id;
-          showAlert(actionStatus, `Resending invite ${i + 1} of ${pending.length} to ${g.name} (pending RSVP only)…`, 'success');
-          try {
-            const data = useSheetFallback
-              ? await callSheetApi(getSheetUrl(), { action: 'send_invite', token, siteUrl: getSiteBaseUrl() })
-              : await hostRequest('send-invite', {
+        const { sentCount, failedCount, stoppedReason } = await runPacedWaBatch({
+          items: batch,
+          label: 'Sending invite',
+          startOffset: startIdx,
+          sendOne: g => {
+            const token = g.token || g.id;
+            return useSheetFallback
+              ? callSheetApi(getSheetUrl(), { action: 'send_invite', token, siteUrl: getSiteBaseUrl() })
+              : hostRequest('send-invite', {
                   method: 'POST',
                   body: JSON.stringify({
                     id: token,
@@ -893,23 +994,21 @@
                     gentsAllocated: g.gentsAllocated,
                     ladiesAllocated: g.ladiesAllocated,
                     siteUrl: getSiteBaseUrl(),
-                    skipSheetSync: true
+                    skipSheetSync: false
                   })
                 });
-            if (!data.success) throw Error(data.error || 'Failed');
-            sentCount++;
-          } catch (_) {
-            failedCount++;
           }
-          if (i < pending.length - 1) {
-            const delayMs = (sentCount > 0 && sentCount % 15 === 0) ? 20000 : (4500 + Math.floor(Math.random() * 3000));
-            showAlert(actionStatus, `Sent ${sentCount} of ${pending.length} · Waiting ${Math.round(delayMs / 1000)}s anti-ban delay…`, 'success');
-            await sleep(delayMs);
-          }
-        }
-        const msg = `✓ Resent individual invites to ${sentCount} pending-RSVP guest(s)` + (failedCount ? ` (${failedCount} failed)` : '') + '.';
-        showAlert(actionStatus, msg, 'success');
-        showToast(msg, 4500);
+        });
+
+        const nextStart = Math.min(pending.length, startIdx + sentCount + 1);
+        if (batchStartInp) batchStartInp.value = String(nextStart);
+
+        const msg = stoppedReason
+          ? `⚠️ ${stoppedReason}. Next Start Pending # set to ${nextStart} (Wait before resuming!).`
+          : `✓ Batch complete: ${sentCount} invite(s) sent (#${startIdx + 1}–#${startIdx + sentCount} of ${pending.length})` + (failedCount ? ` (${failedCount} failed)` : '') + `. Next Start # updated to ${nextStart}.`;
+        showAlert(actionStatus, msg, stoppedReason ? 'error' : 'success');
+        showToast(msg, 6000);
+        await checkGateway();
         await loadDirectory();
       } catch (err) {
         showAlert(actionStatus, 'Resend error: ' + err.message, 'error');
@@ -934,47 +1033,45 @@
           showToast('No pending guests for post-wedding thank-you');
           return;
         }
-        if (!confirm(`No guests are marked "Attended" yet. Send individual post-wedding thank-you WhatsApp to ${confirmedPending.length} RSVP-confirmed guest(s) with 4–7s anti-ban delay?`)) {
+        if (!confirm(`No guests are marked "Attended" yet. Send individual post-wedding thank-you WhatsApp to ${confirmedPending.length} RSVP-confirmed guest(s) with 12–20s safe anti-ban delay?`)) {
           return;
         }
         targets = confirmedPending;
       } else {
         const note = Date.now() < WEDDING_OVER_TS ? ' (Note: Wedding date is 13 Jan 2027)' : '';
-        if (!confirm(`Send individual post-wedding thank-you WhatsApp to ${targets.length} attended guest(s) with 4–7s anti-ban delay?${note}`)) {
+        if (!confirm(`Send individual post-wedding thank-you WhatsApp to ${targets.length} attended guest(s) with 12–20s safe anti-ban delay?${note}`)) {
           return;
         }
       }
 
+      const gw = await checkGateway();
+      if (!gw.connected) {
+        showAlert(actionStatus, `Cannot send: WhatsApp Gateway is ${gw.status}.`, 'error');
+        return;
+      }
+
       btnThankYou.disabled = true;
       btnThankYou.textContent = 'Sending Thank-Yous...';
-      let sentCount = 0, failedCount = 0;
 
       try {
-        for (let i = 0; i < targets.length; i++) {
-          const g = targets[i];
-          const token = g.token || g.id;
-          showAlert(actionStatus, `Sending thank-you ${i + 1} of ${targets.length} to ${g.name} (anti-ban delay active)…`, 'success');
-          try {
-            const data = useSheetFallback
-              ? await callSheetApi(getSheetUrl(), { action: 'thank_guest', token })
-              : await hostRequest('thank-guest', {
+        const { sentCount, failedCount, stoppedReason } = await runPacedWaBatch({
+          items: targets,
+          label: 'Sending thank-you',
+          sendOne: g => {
+            const token = g.token || g.id;
+            return useSheetFallback
+              ? callSheetApi(getSheetUrl(), { action: 'thank_guest', token })
+              : hostRequest('thank-guest', {
                   method: 'POST',
                   body: JSON.stringify({ token, name: g.name, phone: g.phone })
                 });
-            if (!data.success) throw Error(data.error || 'Failed');
-            sentCount++;
-          } catch (_) {
-            failedCount++;
           }
-          if (i < targets.length - 1) {
-            const delayMs = (sentCount > 0 && sentCount % 15 === 0) ? 20000 : (4500 + Math.floor(Math.random() * 3000));
-            showAlert(actionStatus, `Sent ${sentCount} of ${targets.length} · Waiting ${Math.round(delayMs / 1000)}s anti-ban delay…`, 'success');
-            await sleep(delayMs);
-          }
-        }
-        const msg = `✓ Individual post-wedding thank-you sent to ${sentCount} guest(s)` + (failedCount ? ` (${failedCount} failed)` : '') + '.';
-        showAlert(actionStatus, msg, 'success');
-        showToast(msg, 4500);
+        });
+        const msg = stoppedReason
+          ? `⚠️ ${stoppedReason} (${sentCount} sent).`
+          : `✓ Individual post-wedding thank-you sent to ${sentCount} guest(s)` + (failedCount ? ` (${failedCount} failed)` : '') + '.';
+        showAlert(actionStatus, msg, stoppedReason ? 'error' : 'success');
+        showToast(msg, 5000);
         await loadDirectory();
       } catch (err) {
         showAlert(actionStatus, 'Thank-you error: ' + err.message, 'error');

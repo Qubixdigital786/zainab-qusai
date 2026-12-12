@@ -378,32 +378,13 @@ function initRSVP() {
 
       try {
         let savedViaApi = false;
-        const canFastSheetSync = Boolean(sheetWebapp && params.phone);
-        // Fire background keepalive Sheet sync immediately (with skipWhatsApp: true) so UI save is instant
-        if (canFastSheetSync && window.location.protocol.startsWith('http')) {
-          fetch(sheetWebapp, {
-            method: 'POST',
-            mode: 'no-cors',
-            keepalive: true,
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-              action: 'rsvp',
-              token: inviteToken || '',
-              name: payload.name,
-              attending: payload.attending,
-              gents: payload.gents,
-              ladies: payload.ladies,
-              message: payload.message,
-              phone: params.phone || '',
-              skipWhatsApp: true
-            })
-          }).catch(() => {});
-        }
+        let sheetNeedsFallback = false;
+        let waDelivered = false;
 
-        // 1. Local / Vercel API backend sync first (if hosted on http/https)
+        // 1. Local / Vercel API backend sync (runs Sheet save & WhatsApp dispatch in parallel)
         if (window.location.protocol.startsWith('http')) {
           const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 9000);
+          const timeoutId = setTimeout(() => controller.abort(), 9500);
           try {
             const endpoint = inviteToken ? '/api/guest' : '/api/rsvp';
             const headers = { 'Content-Type': 'application/json' };
@@ -412,10 +393,14 @@ function initRSVP() {
               method: 'POST',
               headers: headers,
               signal: controller.signal,
-              body: JSON.stringify({ ...payload, skipSheetSync: canFastSheetSync })
+              body: JSON.stringify(payload)
             });
             const apiData = await apiResp.json().catch(() => ({}));
-            if (apiResp.ok && apiData.saved !== false) savedViaApi = true;
+            if (apiResp.ok && apiData.saved !== false) {
+              savedViaApi = true;
+              sheetNeedsFallback = Boolean(apiData.sheetResult?.pendingSheetSync);
+              waDelivered = Boolean(apiData.waResult && !apiData.waResult.error && !apiData.waResult.skipped);
+            }
           } catch (apiErr) {
             console.warn('API sync note:', apiErr);
           } finally {
@@ -423,8 +408,8 @@ function initRSVP() {
           }
         }
 
-        // 2. Fallback to direct Google Spreadsheet sync (for file:// or if API unavailable)
-        if (!savedViaApi && sheetWebapp && !canFastSheetSync) {
+        // 2. Reliable awaited Google Spreadsheet fallback (if API failed, timed out, or file://)
+        if ((!savedViaApi || sheetNeedsFallback) && sheetWebapp) {
           try {
             await fetch(sheetWebapp, {
               method: 'POST',
@@ -439,7 +424,7 @@ function initRSVP() {
                 ladies: payload.ladies,
                 message: payload.message,
                 phone: params.phone || '',
-                skipWhatsApp: Boolean(lastSavedSignature && lastSavedSignature === currentSig)
+                skipWhatsApp: Boolean(savedViaApi || (lastSavedSignature && lastSavedSignature === currentSig))
               })
             });
           } catch (sheetErr) {
@@ -448,7 +433,12 @@ function initRSVP() {
         }
 
         lastSavedSignature = currentSig;
-        showStatus('✓ Shukran! Your RSVP has been confirmed with joy. Confirmation sent to your WhatsApp ✨', true);
+        showStatus(
+          waDelivered
+            ? '✓ Shukran! Your RSVP has been confirmed with joy. Confirmation sent to your WhatsApp ✨'
+            : '✓ Shukran! Your RSVP has been saved and confirmed with joy ✨',
+          true
+        );
       } catch (err) {
         showStatus('✓ Shukran! Your RSVP has been recorded.', true);
       } finally {

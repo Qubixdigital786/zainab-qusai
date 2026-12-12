@@ -72,7 +72,7 @@ module.exports = async function handler(req, res) {
     const inviteMsg = invitationText(guest.name, guest.gentsAllocated ?? 2, guest.ladiesAllocated ?? 2, inviteUrl);
     const waResult = await sendWhatsApp(guest.phone, inviteMsg);
 
-    // If caller handles Sheet sync in background (fast mode), return immediately
+    // If caller handles Sheet sync in background, return immediately
     if (!body.skipSheetSync) {
       try {
         const controller = new AbortController();
@@ -88,6 +88,8 @@ module.exports = async function handler(req, res) {
 
     return res.status(200).json({ success: true, status: 'Sent', url: inviteUrl, waResult });
   } catch (err) {
-    return res.status(502).json({ success: false, error: err.message });
+    const msg = err.message || 'WhatsApp send failed';
+    const disconnected = /not connected|not ready|qr_ready|reachout|timelock|blocked|409/i.test(msg);
+    return res.status(disconnected ? 409 : 502).json({ success: false, disconnected, error: msg });
   }
 };

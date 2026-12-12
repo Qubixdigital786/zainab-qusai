@@ -617,7 +617,10 @@
       <div class="box-card">
         <h2>
           <span>Guest Directory &amp; RSVPs</span>
-          <span style="font-size: 13px; font-weight: normal; color: #7f677d;" id="guest-count-tag">0 Guests</span>
+          <span style="display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <span style="font-size: 13px; font-weight: normal; color: #7f677d;" id="guest-count-tag">0 Guests</span>
+            <button type="button" class="btn btn-sm" id="btn-refresh-directory" style="background: #f5ebe0; color: #512b48; border: 1px solid #cbbaa8;">🔄 Refresh</button>
+          </span>
         </h2>
 
         <!-- Action Tools Bar -->
@@ -640,6 +643,24 @@
           <button type="button" class="btn btn-thankyou btn-sm" id="btn-send-thank-yous">
             <span>💐 Send Post-Wedding Thank-You (Manual)</span>
           </button>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; padding: 10px 12px; background: #fffaf5; border: 1px solid #e6d8c9; border-radius: 10px; font-size: 13px;">
+          <strong style="color: #512b48;">🛡️ Safe Batch Resend:</strong>
+          <label style="display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: normal;">
+            Start Pending #
+            <input type="number" id="batch-start" min="1" value="1" style="width: 72px; padding: 5px 8px; font-size: 13px;">
+          </label>
+          <label style="display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: normal;">
+            Max per Batch
+            <select id="batch-limit" style="width: auto; padding: 5px 8px; font-size: 13px;">
+              <option value="15">15 (Safest)</option>
+              <option value="25" selected>25 (Recommended)</option>
+              <option value="35">35</option>
+              <option value="50">50</option>
+            </select>
+          </label>
+          <span style="color: #6d546b; font-size: 12.5px;">Uses 12–20s pacing &amp; auto-stops if WhatsApp disconnects.</span>
         </div>
 
         <div id="guest-import"></div>
@@ -683,6 +704,15 @@
         </div>
         <p class="note-hint" style="margin: 12px 0">Mark guests who came as attended, or enable the checkbox above. Reminders run automatically on your two scheduled dates, and post-wedding thank-yous run automatically on your thank-you date.</p>
         <div id="action-status" class="alert" role="status"></div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center;">
+          <input type="search" id="guest-search" placeholder="Search name or phone..." style="flex: 1; min-width: 190px; padding: 8px 12px; font-size: 14px;">
+          <select id="guest-filter" style="width: auto; padding: 8px 12px; font-size: 14px;">
+            <option value="all">All Guests</option>
+            <option value="pending">Pending RSVP Only</option>
+            <option value="attending">Attending ✓</option>
+            <option value="declined">Declined ✕</option>
+          </select>
+        </div>
         <!-- Table with Scroll Containment -->
         <div class="table-wrapper">
           <div class="table-scroll-hint">👈 Swipe horizontally to view all columns 👉</div>
@@ -690,6 +720,7 @@
             <table>
               <thead>
                 <tr>
+                  <th>#</th>
                   <th>Guest / Family</th>
                   <th>Phone Number</th>
                   <th>Invited</th>
@@ -702,7 +733,7 @@
               </thead>
               <tbody id="guests-tbody">
                 <tr>
-                  <td colspan="8" style="text-align: center; color: #826a7e; padding: 24px;">Loading guest list...</td>
+                  <td colspan="9" style="text-align: center; color: #826a7e; padding: 24px;">Loading guest list...</td>
                 </tr>
               </tbody>
             </table>

@@ -141,6 +141,13 @@ module.exports = async function handler(req, res) {
         let waStatus = 'Sent';
         try {
           waResult = await sendWhatsApp(cleaned, inviteMsg);
+          if (sheetResult.token) {
+            fetch(webAppUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'send_invite', token: sheetResult.token, siteUrl: siteBase, skipWhatsApp: true })
+            }).catch(() => {});
+          }
         } catch (err) {
           waResult = { error: err.message };
           waStatus = 'Failed';
