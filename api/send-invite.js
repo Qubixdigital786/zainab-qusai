@@ -14,37 +14,9 @@ function cleanPhoneNumber(phone) {
   return cleaned;
 }
 
-async function resolveWhatsAppChatId(cleaned) {
-  try {
-    const checkRes = await fetch(`${WA_CONFIG.baseUrl}/sessions/${WA_CONFIG.instanceId}/contacts/check/${cleaned}`, {
-      headers: {
-        'X-API-Key': WA_CONFIG.apiKey,
-        'X-Requested-With': 'OpenWA-Dashboard',
-        'Accept': 'application/json'
-      }
-    });
-    const checkData = await checkRes.json().catch(() => ({}));
-    if (checkRes.status === 409) {
-      throw new Error(checkData.message || 'Session is not connected.');
-    }
-    if (checkRes.ok && checkData && checkData.exists === false) {
-      throw new Error('NOT_ON_WHATSAPP: Number is not registered on WhatsApp.');
-    }
-    if (checkRes.ok && checkData && checkData.whatsappId) {
-      return checkData.whatsappId;
-    }
-  } catch (e) {
-    if (/NOT_ON_WHATSAPP|not connected|not ready|qr_ready|reachout|timelock|blocked/i.test(e.message)) {
-      throw e;
-    }
-  }
-  return `${cleaned}@c.us`;
-}
-
 async function sendWhatsApp(phone, text) {
   const cleaned = cleanPhoneNumber(phone);
   if (!cleaned) throw new Error('Invalid phone number');
-  const chatId = await resolveWhatsAppChatId(cleaned);
   const res = await fetch(`${WA_CONFIG.baseUrl}/sessions/${WA_CONFIG.instanceId}/messages/send-text`, {
     method: 'POST',
     headers: {
@@ -53,7 +25,7 @@ async function sendWhatsApp(phone, text) {
       'Content-Type': 'application/json',
       'Accept': 'application/json'
     },
-    body: JSON.stringify({ chatId, text })
+    body: JSON.stringify({ chatId: `${cleaned}@c.us`, text })
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.success === false || data.error) {
