@@ -781,6 +781,29 @@ a { color: inherit; text-decoration: none; }
 .foot { position: relative; text-align: center; padding: 60px 20px 40px; background: transparent; }
 .foot__mono { font-family: var(--f-display); font-size: 22px; letter-spacing: 0.2em; color: var(--bronze); margin-bottom: 6px; }
 .foot__line { font-size: 15px; color: var(--muted-ink); }
+.foot__credit {
+  margin-top: 14px;
+  font-family: var(--f-body);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--muted-ink);
+  opacity: 0.88;
+}
+.foot__credit-link {
+  font-family: var(--f-display);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--bronze);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(139, 98, 57, 0.35);
+  padding-bottom: 1px;
+  transition: color 0.25s ease, border-color 0.25s ease;
+}
+.foot__credit-link:hover {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
 .foot__lake { position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--rule), transparent); }
 
 /* Invite lettering enters as whole lines, preserving Arabic joins and diacritics. */
@@ -1255,6 +1278,7 @@ a { color: inherit; text-decoration: none; }
         <div class="foot__lake" aria-hidden="true"></div>
         <div class="foot__mono">Z &amp; Q</div>
         <p class="foot__line">Zainab weds Mulla Qusai · Wednesday, 13th January 2027 · H.K Bethak</p>
+        <p class="foot__credit">Designed &amp; Developed by <a class="foot__credit-link" href="https://wa.me/917600125379" target="_blank" rel="noopener noreferrer">Qubix Digital</a></p>
       </footer>
 
     </div>
