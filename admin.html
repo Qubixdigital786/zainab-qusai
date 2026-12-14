@@ -484,31 +484,41 @@
       background: #fdf4e3 !important;
     }
 
-    /* Luxury Glassmorphic Floating Action Bar */
-    body.admin-app { padding-bottom: 96px; }
+    /* Luxury Glassmorphic Floating Action Panel (Left Side) */
+    body.admin-app { padding-bottom: 40px; }
     .floating-action-dock {
       position: fixed;
-      bottom: 18px;
-      left: 50%;
-      transform: translateX(-50%);
+      bottom: 24px;
+      left: 24px;
       z-index: 950;
+      width: 310px;
       display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 10px;
-      padding: 10px 16px;
-      background: rgba(255, 252, 248, 0.92);
+      flex-direction: column;
+      gap: 9px;
+      padding: 14px;
+      background: rgba(255, 252, 248, 0.94);
       backdrop-filter: blur(18px) saturate(180%);
       -webkit-backdrop-filter: blur(18px) saturate(180%);
       border: 1.5px solid #c28c19;
-      border-radius: 999px;
-      box-shadow: 0 12px 34px rgba(81, 43, 72, 0.24);
-      max-width: calc(100vw - 24px);
+      border-radius: 18px;
+      box-shadow: 0 12px 34px rgba(81, 43, 72, 0.20);
       transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease;
     }
     .floating-action-dock:hover {
-      box-shadow: 0 16px 40px rgba(81, 43, 72, 0.30);
+      box-shadow: 0 16px 40px rgba(81, 43, 72, 0.28);
+    }
+    .float-dock-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .float-dock-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
     }
     .float-count-pill {
       display: inline-flex;
@@ -518,18 +528,20 @@
       border-radius: 999px;
       background: #512b48;
       color: #fff;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 600;
       white-space: nowrap;
     }
     .float-btn {
-      transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, opacity 0.2s ease;
-      border-radius: 999px !important;
-      padding: 8px 15px !important;
+      width: 100% !important;
+      margin-top: 0 !important;
+      border-radius: 10px !important;
+      padding: 10px 14px !important;
       font-size: 12.5px !important;
+      transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, opacity 0.2s ease;
     }
     .float-btn:not(:disabled):hover {
-      transform: translateY(-2px) scale(1.03);
+      transform: translateY(-2px);
       box-shadow: 0 6px 16px rgba(81, 43, 72, 0.22);
     }
     .float-link-btn {
@@ -537,21 +549,25 @@
       border: 1px solid #d5c1af;
       color: #512b48;
       border-radius: 999px;
-      padding: 5px 10px;
-      font-size: 11.5px;
+      padding: 4px 9px;
+      font-size: 11px;
       cursor: pointer;
       font-weight: 600;
     }
     .float-link-btn:hover { background: #f4e8db; }
-    @media (max-width: 680px) {
+    @media (max-width: 980px) {
       .floating-action-dock {
-        border-radius: 18px;
-        bottom: 10px;
-        width: calc(100vw - 20px);
-        padding: 10px 12px;
-        gap: 7px;
+        left: 12px;
+        right: 12px;
+        bottom: 12px;
+        width: auto;
+        max-width: 440px;
+        padding: 11px 12px;
       }
-      body.admin-app { padding-bottom: 130px; }
+      .float-dock-actions {
+        flex-direction: row;
+      }
+      body.admin-app { padding-bottom: 125px; }
     }
   </style>
 </head>
@@ -832,17 +848,23 @@
     </div>
   </div>
 
-  <!-- Floating Glassmorphic Selection Action Dock (2 Floating Buttons: RSVP Invite + Reminder) -->
+  <!-- Floating Glassmorphic Selection Action Dock (Left Side) -->
   <div id="floating-action-dock" class="floating-action-dock" role="region" aria-label="Selected guest actions">
-    <span class="float-count-pill" id="float-selected-count">☑ 0 Selected</span>
-    <button type="button" class="float-link-btn" id="float-select-visible" title="Select all visible guests in the table">Select Visible</button>
-    <button type="button" class="float-link-btn" id="float-clear-selection" title="Clear selection">Clear</button>
-    <button type="button" class="btn btn-send-wa float-btn" id="float-send-rsvp" disabled title="Send personalized RSVP invitation to selected guests">
-      <span>📲 Send RSVP Invite</span>
-    </button>
-    <button type="button" class="btn btn-remind float-btn" id="float-send-reminder" disabled title="Send WhatsApp reminder to selected guests">
-      <span>☀️ Send Reminder</span>
-    </button>
+    <div class="float-dock-head">
+      <span class="float-count-pill" id="float-selected-count">☑ 0 Selected</span>
+      <span style="display: inline-flex; gap: 5px;">
+        <button type="button" class="float-link-btn" id="float-select-visible" title="Select all visible guests in the table">Select Visible</button>
+        <button type="button" class="float-link-btn" id="float-clear-selection" title="Clear selection">Clear</button>
+      </span>
+    </div>
+    <div class="float-dock-actions">
+      <button type="button" class="btn btn-send-wa float-btn" id="float-send-rsvp" disabled title="Send personalized RSVP invitation to selected guests">
+        <span>📲 Send RSVP Invite</span>
+      </button>
+      <button type="button" class="btn btn-remind float-btn" id="float-send-reminder" disabled title="Send WhatsApp reminder to selected guests">
+        <span>☀️ Send Reminder</span>
+      </button>
+    </div>
   </div>
 
   <div id="toast" class="toast-msg"></div>
