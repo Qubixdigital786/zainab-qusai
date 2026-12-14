@@ -3,7 +3,7 @@ const { invitationText, resolveSheetWebAppUrl } = require('../wedding-messages')
 const WA_CONFIG = {
   baseUrl: (process.env.OPENWA_BASE_URL || 'http://72.60.96.183:2886').replace(/\/+$/, '') + '/api',
   apiKey: process.env.OPENWA_API_KEY || 'owa_k1_c55d4ca25c4d0166369ecd94a1b9a971248329b93fb4fbf990c2b855ba11656e',
-  instanceId: process.env.OPENWA_SESSION || '97ff8b95-2372-4130-9c97-00d0b297b04a'
+  instanceId: process.env.OPENWA_SESSION || 'e35e85d9-b29a-43bf-9873-85a9356a4bc9'
 };
 
 const SHEET_WEBAPP_URL = resolveSheetWebAppUrl();
@@ -14,9 +14,37 @@ function cleanPhoneNumber(phone) {
   return cleaned;
 }
 
+async function resolveWhatsAppChatId(cleaned) {
+  try {
+    const checkRes = await fetch(`${WA_CONFIG.baseUrl}/sessions/${WA_CONFIG.instanceId}/contacts/check/${cleaned}`, {
+      headers: {
+        'X-API-Key': WA_CONFIG.apiKey,
+        'X-Requested-With': 'OpenWA-Dashboard',
+        'Accept': 'application/json'
+      }
+    });
+    const checkData = await checkRes.json().catch(() => ({}));
+    if (checkRes.status === 409) {
+      throw new Error(checkData.message || 'Session is not connected.');
+    }
+    if (checkRes.ok && checkData && checkData.exists === false) {
+      throw new Error('NOT_ON_WHATSAPP: Number is not registered on WhatsApp.');
+    }
+    if (checkRes.ok && checkData && checkData.whatsappId) {
+      return checkData.whatsappId;
+    }
+  } catch (e) {
+    if (/NOT_ON_WHATSAPP|not connected|not ready|qr_ready|reachout|timelock|blocked/i.test(e.message)) {
+      throw e;
+    }
+  }
+  return `${cleaned}@c.us`;
+}
+
 async function sendWhatsApp(phone, text) {
   const cleaned = cleanPhoneNumber(phone);
   if (!cleaned) throw new Error('Invalid phone number');
+  const chatId = await resolveWhatsAppChatId(cleaned);
   const res = await fetch(`${WA_CONFIG.baseUrl}/sessions/${WA_CONFIG.instanceId}/messages/send-text`, {
     method: 'POST',
     headers: {
@@ -25,7 +53,7 @@ async function sendWhatsApp(phone, text) {
       'Content-Type': 'application/json',
       'Accept': 'application/json'
     },
-    body: JSON.stringify({ chatId: `${cleaned}@c.us`, text })
+    body: JSON.stringify({ chatId, text })
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.success === false || data.error) {
@@ -89,7 +117,9 @@ module.exports = async function handler(req, res) {
     return res.status(200).json({ success: true, status: 'Sent', url: inviteUrl, waResult });
   } catch (err) {
     const msg = err.message || 'WhatsApp send failed';
-    const disconnected = /not connected|not ready|qr_ready|reachout|timelock|blocked|409/i.test(msg);
-    return res.status(disconnected ? 409 : 502).json({ success: false, disconnected, error: msg });
+    const invalidWhatsApp = msg.startsWith('NOT_ON_WHATSAPP:');
+    const disconnected = !invalidWhatsApp && /not connected|not ready|qr_ready|reachout|timelock|blocked|409/i.test(msg);
+    const status = invalidWhatsApp ? 422 : (disconnected ? 409 : 502);
+    return res.status(status).json({ success: false, disconnected, invalidWhatsApp, error: msg.replace(/^NOT_ON_WHATSAPP:\s*/, '') });
   }
 };

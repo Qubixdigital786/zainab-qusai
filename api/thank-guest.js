@@ -3,7 +3,7 @@ const { postWeddingThankYouText, resolveSheetWebAppUrl } = require('../wedding-m
 const WA_CONFIG = {
   baseUrl: (process.env.OPENWA_BASE_URL || 'http://72.60.96.183:2886').replace(/\/+$/, '') + '/api',
   apiKey: process.env.OPENWA_API_KEY || 'owa_k1_c55d4ca25c4d0166369ecd94a1b9a971248329b93fb4fbf990c2b855ba11656e',
-  instanceId: process.env.OPENWA_SESSION || '97ff8b95-2372-4130-9c97-00d0b297b04a'
+  instanceId: process.env.OPENWA_SESSION || 'e35e85d9-b29a-43bf-9873-85a9356a4bc9'
 };
 
 const SHEET_WEBAPP_URL = resolveSheetWebAppUrl();

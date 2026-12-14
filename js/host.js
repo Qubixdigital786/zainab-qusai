@@ -29,7 +29,15 @@
   const guestSearch = byId('guest-search');
   const guestFilter = byId('guest-filter');
   const batchStartInp = byId('batch-start');
-  const batchLimitSel = byId('batch-limit');
+  const batchEndInp = byId('batch-end');
+  const batchRangePreview = byId('batch-range-preview');
+  const btnStopBatch = byId('btn-stop-batch');
+  const selectAllCb = byId('select-all-guests');
+  const floatSelectedCount = byId('float-selected-count');
+  const floatSelectVisible = byId('float-select-visible');
+  const floatClearSelection = byId('float-clear-selection');
+  const floatSendRsvp = byId('float-send-rsvp');
+  const floatSendReminder = byId('float-send-reminder');
   const configBox = byId('config-box');
   const adminKeyInput = byId('admin-key');
   const sheetWebappInput = byId('sheet-webapp-input');
@@ -48,9 +56,53 @@
   let toastTimer = null;
   let useSheetFallback = false;
   let gatewayState = { connected: false, status: 'Checking...' };
+  const selectedTokens = new Set();
+  let lastCheckedVisibleIdx = null;
+  let batchRunning = false;
+  let stopBatchRequested = false;
 
   function isGatewayBlockedError(msg) {
     return /not connected|not ready|qr_ready|reachout|timelock|blocked|409|unavailable/i.test(String(msg || ''));
+  }
+
+  function getPendingPool() {
+    return allGuests.filter(g => {
+      const status = String(g.rsvpStatus || '').trim();
+      const isFilled = status === 'Yes' || status === 'No' || status.includes('قبول') || status.includes('معذرت');
+      return !isFilled && g.phone;
+    });
+  }
+
+  function updateRangePreview() {
+    if (!batchRangePreview) return;
+    const pending = getPendingPool();
+    if (!pending.length) {
+      batchRangePreview.textContent = 'No pending-RSVP guests with WhatsApp numbers.';
+      return;
+    }
+    const startNum = Math.max(1, parseInt(batchStartInp?.value || '1', 10) || 1);
+    const rawEnd = (batchEndInp?.value || '').trim();
+    if (rawEnd) {
+      const endNum = Math.max(startNum, parseInt(rawEnd, 10) || startNum);
+      const count = Math.max(0, Math.min(pending.length, endNum) - Math.min(pending.length, startNum - 1));
+      batchRangePreview.textContent = `Will send ONLY Pending #${startNum} → #${Math.min(endNum, pending.length)} (${count} guest${count === 1 ? '' : 's'})`;
+    } else {
+      const count = Math.max(0, pending.length - (startNum - 1));
+      batchRangePreview.textContent = `Will send ALL Pending #${startNum} → #${pending.length} (${count} guest${count === 1 ? '' : 's'}). Recommended: 20–25 per batch.`;
+    }
+  }
+
+  if (batchStartInp) batchStartInp.addEventListener('input', updateRangePreview);
+  if (batchEndInp) batchEndInp.addEventListener('input', updateRangePreview);
+
+  if (btnStopBatch) {
+    btnStopBatch.addEventListener('click', () => {
+      if (!batchRunning) return;
+      stopBatchRequested = true;
+      btnStopBatch.disabled = true;
+      btnStopBatch.textContent = 'Stopping...';
+      showToast('Stopping after current message...', 3000);
+    });
   }
 
   const WA_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-5.46-4.45-9.92-9.91-9.92zm0 18.15c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.18 8.18 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24 4.54 0 8.24 3.7 8.24 8.24s-3.7 8.24-8.24 8.24zm4.52-6.17c-.25-.12-1.47-.72-1.7-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.24-1.48-1.39-1.73-.14-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.12-.14.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.4-.42-.56-.43h-.47c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.75.59.26 1.05.41 1.41.53.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.07.15-1.18-.06-.11-.22-.18-.47-.3z"/></svg>';
@@ -441,7 +493,27 @@
       );
     }
 
+    updateRangePreview();
     renderTable(getFilteredGuests());
+  }
+
+  function updateSelectionUi() {
+    const visible = getFilteredGuests();
+    const visibleTokens = visible.map(g => g.token || g.id).filter(Boolean);
+    const checkedVisibleCount = visibleTokens.filter(t => selectedTokens.has(t)).length;
+
+    if (selectAllCb) {
+      selectAllCb.checked = visibleTokens.length > 0 && checkedVisibleCount === visibleTokens.length;
+      selectAllCb.indeterminate = checkedVisibleCount > 0 && checkedVisibleCount < visibleTokens.length;
+    }
+
+    const selectedGuestsWithPhone = allGuests.filter(g => selectedTokens.has(g.token || g.id) && g.phone);
+    const totalSelected = selectedTokens.size;
+    if (floatSelectedCount) {
+      floatSelectedCount.textContent = `☑ ${totalSelected} Selected` + (selectedGuestsWithPhone.length !== totalSelected ? ` (${selectedGuestsWithPhone.length} w/ WA)` : '');
+    }
+    if (floatSendRsvp) floatSendRsvp.disabled = batchRunning || selectedGuestsWithPhone.length === 0;
+    if (floatSendReminder) floatSendReminder.disabled = batchRunning || selectedGuestsWithPhone.length === 0;
   }
 
   function getFilteredGuests() {
@@ -464,8 +536,41 @@
       });
   }
 
-  if (guestSearch) guestSearch.addEventListener('input', () => renderTable(getFilteredGuests()));
-  if (guestFilter) guestFilter.addEventListener('change', () => renderTable(getFilteredGuests()));
+  if (guestSearch) guestSearch.addEventListener('input', () => { lastCheckedVisibleIdx = null; renderTable(getFilteredGuests()); });
+  if (guestFilter) guestFilter.addEventListener('change', () => { lastCheckedVisibleIdx = null; renderTable(getFilteredGuests()); });
+
+  if (selectAllCb) {
+    selectAllCb.addEventListener('change', () => {
+      const visible = getFilteredGuests();
+      visible.forEach(g => {
+        const t = g.token || g.id;
+        if (!t) return;
+        if (selectAllCb.checked) selectedTokens.add(t);
+        else selectedTokens.delete(t);
+      });
+      renderTable(visible);
+    });
+  }
+
+  if (floatSelectVisible) {
+    floatSelectVisible.addEventListener('click', () => {
+      const visible = getFilteredGuests();
+      visible.forEach(g => {
+        const t = g.token || g.id;
+        if (t) selectedTokens.add(t);
+      });
+      renderTable(visible);
+      showToast(`Selected ${visible.length} visible guest(s)`);
+    });
+  }
+
+  if (floatClearSelection) {
+    floatClearSelection.addEventListener('click', () => {
+      selectedTokens.clear();
+      lastCheckedVisibleIdx = null;
+      renderTable(getFilteredGuests());
+    });
+  }
 
   async function loadDirectory(manualRefresh = false) {
     if (btnRefreshDir && manualRefresh) {
@@ -494,7 +599,7 @@
         setSheetBadge('Connection Needed', 'warn');
         tbody.innerHTML = `
           <tr>
-            <td colspan="9" style="text-align: center; padding: 28px 16px; color: #9c2727;">
+            <td colspan="10" style="text-align: center; padding: 28px 16px; color: #9c2727;">
               Could not load guest list: ${escapeHtml(err.message)}
             </td>
           </tr>
@@ -520,13 +625,15 @@
       const emptyMsg = allGuests.length
         ? 'No guests match your search/filter.'
         : 'No guests added yet. Create an invitation on the left or upload an Excel/CSV sheet above!';
-      tbody.innerHTML = `<tr><td colspan="9" style="text-align: center; color: #826a7e; padding: 24px;">${emptyMsg}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="10" style="text-align: center; color: #826a7e; padding: 24px;">${emptyMsg}</td></tr>`;
+      updateSelectionUi();
       return;
     }
 
     tbody.innerHTML = list.map((g, i) => {
       const rowNum = g._rowNum || (i + 1);
       const token = g.token || g.id;
+      const isChecked = selectedTokens.has(token);
       const isAttending = g.rsvpStatus === 'Yes' || String(g.rsvpStatus).includes('قبول');
       const isDeclined = g.rsvpStatus === 'No' || String(g.rsvpStatus).includes('معذرت');
       let rsvpClass = 'tag-pending';
@@ -550,7 +657,8 @@
       const inviteUrl = getCleanInviteUrl(token);
 
       return `
-        <tr>
+        <tr class="${isChecked ? 'is-selected' : ''}">
+          <td style="text-align: center;"><input type="checkbox" class="guest-cb row-select-cb" data-token="${escapeHtml(token)}" data-vidx="${i}" ${isChecked ? 'checked' : ''} aria-label="Select ${escapeHtml(g.name)}"></td>
           <td style="color: #7f677d; font-size: 12.5px;">${rowNum}</td>
           <td>
             <strong>${escapeHtml(g.name)}</strong>
@@ -576,6 +684,7 @@
         </tr>
       `;
     }).join('');
+    updateSelectionUi();
   }
 
   async function createOrUpdateGuest(payload, isEdit) {
@@ -700,9 +809,34 @@
     btnCopy.addEventListener('click', () => copyLink(resUrl.value));
   }
 
-  // Delegated row actions
+  // Delegated row actions & checkbox selection (supports Shift+Click range)
   if (tbody) {
     tbody.addEventListener('click', async event => {
+      const cb = event.target.closest('.row-select-cb');
+      if (cb) {
+        const tok = cb.dataset.token;
+        const vidx = parseInt(cb.dataset.vidx || '-1', 10);
+        if (event.shiftKey && lastCheckedVisibleIdx !== null && vidx >= 0) {
+          const visible = getFilteredGuests();
+          const [lo, hi] = lastCheckedVisibleIdx <= vidx ? [lastCheckedVisibleIdx, vidx] : [vidx, lastCheckedVisibleIdx];
+          for (let k = lo; k <= hi; k++) {
+            const t = visible[k] && (visible[k].token || visible[k].id);
+            if (!t) continue;
+            if (cb.checked) selectedTokens.add(t);
+            else selectedTokens.delete(t);
+          }
+          lastCheckedVisibleIdx = vidx;
+          renderTable(visible);
+        } else {
+          if (cb.checked) selectedTokens.add(tok);
+          else selectedTokens.delete(tok);
+          lastCheckedVisibleIdx = vidx >= 0 ? vidx : null;
+          cb.closest('tr')?.classList.toggle('is-selected', cb.checked);
+          updateSelectionUi();
+        }
+        return;
+      }
+
       const btn = event.target.closest('button');
       if (!btn || btn.disabled) return;
 
@@ -856,37 +990,123 @@
     });
   }
 
-  // Bulk Manual Morning Reminders, Resend Invites & Thank-Yous (Safe Batching + Auto-Stop on Disconnect)
+  // Bulk Manual Morning Reminders, Resend Invites, Selected & Thank-Yous (Anti-Ban Pacing + Auto-Stop)
   const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+  async function sleepCancellable(totalMs, onTick) {
+    const start = Date.now();
+    while (!stopBatchRequested) {
+      const remaining = totalMs - (Date.now() - start);
+      if (remaining <= 0) return true;
+      if (onTick) onTick(Math.ceil(remaining / 1000));
+      await sleep(Math.min(1000, remaining));
+    }
+    return false;
+  }
+
   async function runPacedWaBatch({ items, label, sendOne, startOffset = 0 }) {
-    let sentCount = 0, failedCount = 0, stoppedReason = '';
-    for (let i = 0; i < items.length; i++) {
-      const g = items[i];
-      const posLabel = `${i + 1} of ${items.length}` + (startOffset ? ` (Pending #${startOffset + i + 1})` : '');
-      showAlert(actionStatus, `${label} ${posLabel}: ${g.name}…`, 'success');
-      try {
-        const data = await sendOne(g);
-        if (!data || data.success === false) throw Error(data?.error || 'Failed');
-        sentCount++;
-      } catch (err) {
-        failedCount++;
-        if (isGatewayBlockedError(err?.message)) {
-          stoppedReason = `Stopped at ${posLabel} (${g.name}) because WhatsApp disconnected/blocked: ${err.message}`;
+    let sentCount = 0, failedCount = 0, skippedCount = 0, stoppedReason = '';
+    batchRunning = true;
+    stopBatchRequested = false;
+    if (btnStopBatch) {
+      btnStopBatch.hidden = false;
+      btnStopBatch.disabled = false;
+      btnStopBatch.textContent = '⏹ Stop Batch';
+    }
+    updateSelectionUi();
+
+    try {
+      for (let i = 0; i < items.length; i++) {
+        if (stopBatchRequested) {
+          stoppedReason = `Stopped by you at ${i + 1} of ${items.length}`;
           break;
         }
+        const g = items[i];
+        const posLabel = `${i + 1} of ${items.length}` + (startOffset ? ` (Pending #${startOffset + i + 1})` : '');
+        showAlert(actionStatus, `${label} ${posLabel}: ${g.name}…`, 'success');
+        try {
+          const data = await sendOne(g);
+          if (!data || data.success === false) {
+            const errObj = Error(data?.error || 'Failed');
+            if (data?.invalidWhatsApp) errObj.invalidWhatsApp = true;
+            throw errObj;
+          }
+          sentCount++;
+        } catch (err) {
+          const msg = err?.message || 'Failed';
+          if (err?.invalidWhatsApp || /not registered on whatsapp/i.test(msg)) {
+            skippedCount++;
+          } else {
+            failedCount++;
+            if (isGatewayBlockedError(msg)) {
+              stoppedReason = `Stopped at ${posLabel} (${g.name}) because WhatsApp disconnected/blocked: ${msg}`;
+              break;
+            }
+          }
+        }
+        if (stopBatchRequested) {
+          stoppedReason = `Stopped by you after ${i + 1} of ${items.length}`;
+          break;
+        }
+        if (i < items.length - 1) {
+          const isCooldown = sentCount > 0 && sentCount % 15 === 0;
+          const delayMs = isCooldown ? 180000 : (22000 + Math.floor(Math.random() * 16000));
+          const completed = await sleepCancellable(delayMs, secLeft => {
+            showAlert(
+              actionStatus,
+              isCooldown
+                ? `Sent ${sentCount} of ${items.length} · 🛡️ 3-min WhatsApp safety break (${secLeft}s left)…`
+                : `Sent ${sentCount} of ${items.length} · Waiting ${secLeft}s anti-ban delay before next message…`,
+              'success'
+            );
+          });
+          if (!completed) {
+            stoppedReason = `Stopped by you after ${sentCount} sent`;
+            break;
+          }
+        }
       }
-      if (i < items.length - 1) {
-        const delayMs = (sentCount > 0 && sentCount % 10 === 0) ? 30000 : (12000 + Math.floor(Math.random() * 8000));
-        showAlert(actionStatus, `Sent ${sentCount} of ${items.length} · Waiting ${Math.round(delayMs / 1000)}s safe anti-ban delay…`, 'success');
-        await sleep(delayMs);
-      }
+    } finally {
+      batchRunning = false;
+      stopBatchRequested = false;
+      if (btnStopBatch) btnStopBatch.hidden = true;
+      updateSelectionUi();
     }
-    return { sentCount, failedCount, stoppedReason };
+    return { sentCount, failedCount, skippedCount, stoppedReason };
+  }
+
+  function sendInviteForGuest(g, skipSheetSync = false) {
+    const token = g.token || g.id;
+    return useSheetFallback
+      ? callSheetApi(getSheetUrl(), { action: 'send_invite', token, siteUrl: getSiteBaseUrl() })
+      : hostRequest('send-invite', {
+          method: 'POST',
+          body: JSON.stringify({
+            id: token,
+            token,
+            name: g.name,
+            phone: g.phone,
+            gentsAllocated: g.gentsAllocated,
+            ladiesAllocated: g.ladiesAllocated,
+            siteUrl: getSiteBaseUrl(),
+            skipSheetSync
+          })
+        });
+  }
+
+  function sendReminderForGuest(g, requestId) {
+    const token = g.token || g.id;
+    return useSheetFallback
+      ? callSheetApi(getSheetUrl(), { action: 'remind_guest', token, requestId })
+      : hostRequest('remind-guest', {
+          method: 'POST',
+          body: JSON.stringify({ token, name: g.name, phone: g.phone, requestId })
+        });
   }
 
   if (btnRemind) {
     btnRemind.addEventListener('click', async () => {
+      if (batchRunning) return;
       const confirmed = allGuests.filter(g => (g.rsvpStatus === 'Yes' || String(g.rsvpStatus).includes('قبول')) && g.phone);
       if (!confirmed.length) {
         showAlert(actionStatus, 'No confirmed attending guests (Attending ✓) with WhatsApp numbers found yet.', 'error');
@@ -900,7 +1120,7 @@
         return;
       }
 
-      if (!confirm(`Send individual Reminder on WhatsApp to ${confirmed.length} confirmed attending guest(s) with 12–20s safe anti-ban delay between each?`)) {
+      if (!confirm(`Send individual Reminder on WhatsApp to ${confirmed.length} confirmed attending guest(s) with 22–38s anti-ban delay between each?`)) {
         return;
       }
 
@@ -912,15 +1132,7 @@
         const { sentCount, failedCount, stoppedReason } = await runPacedWaBatch({
           items: confirmed,
           label: 'Sending reminder',
-          sendOne: g => {
-            const token = g.token || g.id;
-            return useSheetFallback
-              ? callSheetApi(getSheetUrl(), { action: 'remind_guest', token, requestId })
-              : hostRequest('remind-guest', {
-                  method: 'POST',
-                  body: JSON.stringify({ token, name: g.name, phone: g.phone, requestId })
-                });
-          }
+          sendOne: g => sendReminderForGuest(g, requestId)
         });
         const msg = stoppedReason
           ? `⚠️ ${stoppedReason} (${sentCount} sent before pause).`
@@ -938,14 +1150,11 @@
     });
   }
 
-  // Bulk Resend Invites (Safe Batching, ONLY to guests who have NOT filled RSVP yet)
+  // Bulk Resend Invites (Start # -> To # optional; blank To # = all from Start # onward)
   if (btnResendPending) {
     btnResendPending.addEventListener('click', async () => {
-      const pending = allGuests.filter(g => {
-        const status = String(g.rsvpStatus || '').trim();
-        const isFilled = status === 'Yes' || status === 'No' || status.includes('قبول') || status.includes('معذرت');
-        return !isFilled && g.phone;
-      });
+      if (batchRunning) return;
+      const pending = getPendingPool();
       if (!pending.length) {
         showAlert(actionStatus, 'All guests with WhatsApp numbers have already filled their RSVP!', 'success');
         showToast('No pending-RSVP guests to resend');
@@ -954,58 +1163,58 @@
 
       const gw = await checkGateway();
       if (!gw.connected) {
-        showAlert(actionStatus, `Cannot send yet: WhatsApp Gateway is "${gw.status}". Wait until the block expires / reconnect QR in OpenWA first.`, 'error');
+        showAlert(actionStatus, `Cannot send yet: WhatsApp Gateway is "${gw.status}". Scan QR in OpenWA or wait for restriction to clear first.`, 'error');
         showToast(`WhatsApp is ${gw.status}`, 5000);
         return;
       }
 
-      const startIdx = Math.max(1, parseInt(batchStartInp?.value || '1', 10) || 1) - 1;
-      const limit = Math.max(1, Math.min(50, parseInt(batchLimitSel?.value || '25', 10) || 25));
+      const startNum = Math.max(1, parseInt(batchStartInp?.value || '1', 10) || 1);
+      const startIdx = startNum - 1;
       if (startIdx >= pending.length) {
-        showAlert(actionStatus, `Start Pending # (${startIdx + 1}) is past the total pending guests (${pending.length}). Reset Start # to 1 or check filter.`, 'error');
+        showAlert(actionStatus, `Start Pending # (${startNum}) is past the total pending guests (${pending.length}). Reset Start # to 1 or check filter.`, 'error');
         return;
       }
 
-      const batch = pending.slice(startIdx, startIdx + limit);
-      const endNum = startIdx + batch.length;
-      if (!confirm(`Send safe batch of ${batch.length} WhatsApp invite(s) (Pending #${startIdx + 1} to #${endNum} of ${pending.length}, 12–20s delay)?\n\nFirst guest: ${batch[0].name}\nLast guest in batch: ${batch[batch.length - 1].name}`)) {
+      const rawEnd = (batchEndInp?.value || '').trim();
+      let endIdx = pending.length;
+      if (rawEnd) {
+        const endNum = parseInt(rawEnd, 10);
+        if (!Number.isFinite(endNum) || endNum < startNum) {
+          showAlert(actionStatus, `To # (${rawEnd}) must be greater than or equal to Start Pending # (${startNum}).`, 'error');
+          return;
+        }
+        endIdx = Math.min(pending.length, endNum);
+      }
+
+      const batch = pending.slice(startIdx, endIdx);
+      const endNumDisplay = startIdx + batch.length;
+      const safetyWarn = batch.length > 30
+        ? `\n\n⚠️ WhatsApp Anti-Ban Notice: Sending ${batch.length} new cold invites in one session has higher reachout_timelock risk. Recommended: 20–25 per batch with 1–2h breaks (or click ⏹ Stop Batch anytime).`
+        : '';
+
+      if (!confirm(`Send WhatsApp invites to ${batch.length} guest(s) (Pending #${startNum} to #${endNumDisplay} of ${pending.length}) with 22–38s anti-ban delay + 3m break every 15 msgs?\n\nFirst: ${batch[0].name}\nLast: ${batch[batch.length - 1].name}${safetyWarn}`)) {
         return;
       }
 
       btnResendPending.disabled = true;
-      btnResendPending.textContent = 'Sending Safe Batch...';
+      btnResendPending.textContent = 'Sending Batch...';
 
       try {
-        const { sentCount, failedCount, stoppedReason } = await runPacedWaBatch({
+        const { sentCount, failedCount, skippedCount, stoppedReason } = await runPacedWaBatch({
           items: batch,
           label: 'Sending invite',
           startOffset: startIdx,
-          sendOne: g => {
-            const token = g.token || g.id;
-            return useSheetFallback
-              ? callSheetApi(getSheetUrl(), { action: 'send_invite', token, siteUrl: getSiteBaseUrl() })
-              : hostRequest('send-invite', {
-                  method: 'POST',
-                  body: JSON.stringify({
-                    id: token,
-                    token,
-                    name: g.name,
-                    phone: g.phone,
-                    gentsAllocated: g.gentsAllocated,
-                    ladiesAllocated: g.ladiesAllocated,
-                    siteUrl: getSiteBaseUrl(),
-                    skipSheetSync: false
-                  })
-                });
-          }
+          sendOne: g => sendInviteForGuest(g, false)
         });
 
-        const nextStart = Math.min(pending.length, startIdx + sentCount + 1);
+        const nextStart = Math.min(pending.length, startIdx + sentCount + skippedCount + 1);
         if (batchStartInp) batchStartInp.value = String(nextStart);
+        updateRangePreview();
 
+        const extra = [failedCount ? `${failedCount} failed` : '', skippedCount ? `${skippedCount} not on WA` : ''].filter(Boolean).join(', ');
         const msg = stoppedReason
-          ? `⚠️ ${stoppedReason}. Next Start Pending # set to ${nextStart} (Wait before resuming!).`
-          : `✓ Batch complete: ${sentCount} invite(s) sent (#${startIdx + 1}–#${startIdx + sentCount} of ${pending.length})` + (failedCount ? ` (${failedCount} failed)` : '') + `. Next Start # updated to ${nextStart}.`;
+          ? `⚠️ ${stoppedReason}. Next Start Pending # set to ${nextStart}.`
+          : `✓ Range complete: ${sentCount} invite(s) sent (#${startNum}–#${startIdx + sentCount + skippedCount} of ${pending.length})` + (extra ? ` (${extra})` : '') + `. Next Start # updated to ${nextStart}.`;
         showAlert(actionStatus, msg, stoppedReason ? 'error' : 'success');
         showToast(msg, 6000);
         await checkGateway();
@@ -1019,6 +1228,48 @@
       }
     });
   }
+
+  // Floating Action Buttons: Send RSVP Invite & Send Reminder to Checkbox-Selected Guests
+  async function sendToSelectedGuests(mode) {
+    if (batchRunning) return;
+    const selected = allGuests.filter(g => selectedTokens.has(g.token || g.id) && g.phone);
+    if (!selected.length) {
+      showToast('Select at least 1 guest with a WhatsApp number using the checkboxes.');
+      return;
+    }
+
+    const gw = await checkGateway();
+    if (!gw.connected) {
+      showAlert(actionStatus, `Cannot send: WhatsApp Gateway is "${gw.status}". Scan QR in OpenWA or wait for restriction to clear first.`, 'error');
+      showToast(`WhatsApp is ${gw.status}`, 5000);
+      return;
+    }
+
+    const isReminder = mode === 'reminder';
+    const actionName = isReminder ? 'WhatsApp Reminder' : 'Personalized RSVP Invitation';
+    if (!confirm(`Send ${actionName} to ${selected.length} selected guest(s) with 22–38s anti-ban delay?`)) {
+      return;
+    }
+
+    const requestId = globalThis.crypto?.randomUUID?.() || ('sel-rem-' + Date.now());
+    const { sentCount, failedCount, skippedCount, stoppedReason } = await runPacedWaBatch({
+      items: selected,
+      label: isReminder ? 'Selected reminder' : 'Selected invite',
+      sendOne: g => isReminder ? sendReminderForGuest(g, requestId) : sendInviteForGuest(g, false)
+    });
+
+    const extra = [failedCount ? `${failedCount} failed` : '', skippedCount ? `${skippedCount} not on WA` : ''].filter(Boolean).join(', ');
+    const msg = stoppedReason
+      ? `⚠️ ${stoppedReason} (${sentCount} sent before stop).`
+      : `✓ Sent ${actionName} to ${sentCount} selected guest(s)` + (extra ? ` (${extra})` : '') + '.';
+    showAlert(actionStatus, msg, stoppedReason ? 'error' : 'success');
+    showToast(msg, 6000);
+    await checkGateway();
+    await loadDirectory();
+  }
+
+  if (floatSendRsvp) floatSendRsvp.addEventListener('click', () => sendToSelectedGuests('invite'));
+  if (floatSendReminder) floatSendReminder.addEventListener('click', () => sendToSelectedGuests('reminder'));
 
   // Bulk Post-Wedding Thank-You Button (Anti-Ban Paced Guest-by-Guest)
   if (btnThankYou) {

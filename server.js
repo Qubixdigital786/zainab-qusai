@@ -25,7 +25,7 @@ const gatewayOrigin = (process.env.OPENWA_BASE_URL || 'http://72.60.96.183:2886'
 const WA_CONFIG = {
   baseUrl: gatewayOrigin.endsWith('/api') ? gatewayOrigin : gatewayOrigin + '/api',
   apiKey: process.env.OPENWA_API_KEY || '',
-  instanceId: process.env.OPENWA_SESSION || '97ff8b95-2372-4130-9c97-00d0b297b04a'
+  instanceId: process.env.OPENWA_SESSION || 'e35e85d9-b29a-43bf-9873-85a9356a4bc9'
 };
 
 const {invitationText, reminderText, thankYouText, postWeddingThankYouText, publicSiteOrigin, resolveSheetWebAppUrl} = require('./wedding-messages');

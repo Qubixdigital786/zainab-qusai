@@ -235,13 +235,11 @@
           }
           // Anti-ban human-like pacing between individual messages (never broadcast)
           if (idx < ready.length - 1) {
-            let delayMs = 4500 + Math.floor(Math.random() * 3000);
-            if (sentSincePause > 0 && sentSincePause % 15 === 0) {
-              delayMs = 20000;
-              summary.textContent = `Sent ${completed} of ${ready.length} · Cooling down 20s to protect your WhatsApp account…`;
-            } else {
-              summary.textContent = `Sent ${completed} of ${ready.length} · Waiting ${Math.round(delayMs / 1000)}s anti-ban delay before next individual invite…`;
-            }
+            const isCooldown = sentSincePause > 0 && sentSincePause % 15 === 0;
+            const delayMs = isCooldown ? 180000 : (22000 + Math.floor(Math.random() * 16000));
+            summary.textContent = isCooldown
+              ? `Sent ${completed} of ${ready.length} · Cooling down 3 min after 15 messages to protect your WhatsApp account…`
+              : `Sent ${completed} of ${ready.length} · Waiting ${Math.round(delayMs / 1000)}s anti-ban delay before next individual invite…`;
             await sleep(delayMs);
           }
         }

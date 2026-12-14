@@ -471,6 +471,88 @@
       opacity: 1;
       transform: translateY(0);
     }
+
+    /* Checkboxes & Row Selection */
+    .guest-cb {
+      width: 17px;
+      height: 17px;
+      accent-color: #512b48;
+      cursor: pointer;
+      vertical-align: middle;
+    }
+    tr.is-selected td {
+      background: #fdf4e3 !important;
+    }
+
+    /* Luxury Glassmorphic Floating Action Bar */
+    body.admin-app { padding-bottom: 96px; }
+    .floating-action-dock {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 950;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      padding: 10px 16px;
+      background: rgba(255, 252, 248, 0.92);
+      backdrop-filter: blur(18px) saturate(180%);
+      -webkit-backdrop-filter: blur(18px) saturate(180%);
+      border: 1.5px solid #c28c19;
+      border-radius: 999px;
+      box-shadow: 0 12px 34px rgba(81, 43, 72, 0.24);
+      max-width: calc(100vw - 24px);
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease;
+    }
+    .floating-action-dock:hover {
+      box-shadow: 0 16px 40px rgba(81, 43, 72, 0.30);
+    }
+    .float-count-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: #512b48;
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .float-btn {
+      transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, opacity 0.2s ease;
+      border-radius: 999px !important;
+      padding: 8px 15px !important;
+      font-size: 12.5px !important;
+    }
+    .float-btn:not(:disabled):hover {
+      transform: translateY(-2px) scale(1.03);
+      box-shadow: 0 6px 16px rgba(81, 43, 72, 0.22);
+    }
+    .float-link-btn {
+      background: transparent;
+      border: 1px solid #d5c1af;
+      color: #512b48;
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 11.5px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .float-link-btn:hover { background: #f4e8db; }
+    @media (max-width: 680px) {
+      .floating-action-dock {
+        border-radius: 18px;
+        bottom: 10px;
+        width: calc(100vw - 20px);
+        padding: 10px 12px;
+        gap: 7px;
+      }
+      body.admin-app { padding-bottom: 130px; }
+    }
   </style>
 </head>
 <body class="admin-app">
@@ -646,22 +728,28 @@
         </div>
 
         <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; padding: 10px 12px; background: #fffaf5; border: 1px solid #e6d8c9; border-radius: 10px; font-size: 13px;">
-          <strong style="color: #512b48;">🛡️ Safe Batch Resend:</strong>
+          <strong style="color: #512b48;">🛡️ Safe Batch Range:</strong>
           <label style="display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: normal;">
             Start Pending #
-            <input type="number" id="batch-start" min="1" value="1" style="width: 72px; padding: 5px 8px; font-size: 13px;">
+            <input type="number" id="batch-start" min="1" value="1" style="width: 74px; padding: 5px 8px; font-size: 13px;">
           </label>
           <label style="display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: normal;">
-            Max per Batch
-            <select id="batch-limit" style="width: auto; padding: 5px 8px; font-size: 13px;">
-              <option value="15">15 (Safest)</option>
-              <option value="25" selected>25 (Recommended)</option>
-              <option value="35">35</option>
-              <option value="50">50</option>
-            </select>
+            To # (optional)
+            <input type="number" id="batch-end" min="1" placeholder="All" title="Leave blank to send from Start # to the end, or enter a number (e.g. 75) to stop at that user" style="width: 80px; padding: 5px 8px; font-size: 13px;">
           </label>
-          <span style="color: #6d546b; font-size: 12.5px;">Uses 12–20s pacing &amp; auto-stops if WhatsApp disconnects.</span>
+          <button type="button" class="btn btn-sm" id="btn-stop-batch" hidden style="background: #a92424; color: #fff;">⏹ Stop Batch</button>
+          <span id="batch-range-preview" style="color: #6d546b; font-size: 12.5px;">Leave To # blank to send from Start # onward (22–38s anti-ban delay + 3 min break every 15 msgs).</span>
         </div>
+
+        <details style="margin-bottom: 12px; padding: 10px 14px; background: #f8f2f6; border: 1px solid #dccad8; border-radius: 10px; font-size: 13px;">
+          <summary style="cursor: pointer; font-weight: 700; color: #512b48;">🛡️ WhatsApp Anti-Ban Rules &amp; How to Avoid Restrictions (Read Before Bulk Sending)</summary>
+          <ul style="margin: 8px 0 2px 18px; line-height: 1.55; color: #472d44;">
+            <li><strong>Why bans happen (`reachout_timelock`):</strong> WhatsApp blocks new chats for 24h if a number sends fast automated messages with links to many unsaved contacts in a short burst (like 53 in 14 min).</li>
+            <li><strong>Safe daily / batch pacing:</strong> Send in small ranges using <strong>Start # → To #</strong> (e.g. <strong>20–25 guests per batch</strong>) and wait <strong>1–2 hours</strong> between batches. For brand-new numbers, warm up with 15–20/day for the first few days.</li>
+            <li><strong>Built-in automatic protection:</strong> Every invite now verifies the number is on WhatsApp first (<code>contacts/check</code>), waits <strong>22–38 seconds</strong> randomly between cold messages, rests <strong>3 minutes every 15 messages</strong>, and <strong>auto-stops immediately</strong> if WhatsApp restricts or disconnects.</li>
+            <li><strong>Never force a restricted session:</strong> If WhatsApp shows a lock or QR disconnect, wait until the timer expires — retrying immediately causes longer or permanent bans.</li>
+          </ul>
+        </details>
 
         <div id="guest-import"></div>
         <div id="schedule-card" class="box-card" style="margin-top: 14px; background: #fffaf5; border: 1px solid #e6d8c9;">
@@ -720,6 +808,7 @@
             <table>
               <thead>
                 <tr>
+                  <th style="width: 34px; text-align: center;"><input type="checkbox" id="select-all-guests" class="guest-cb" title="Select all visible guests" aria-label="Select all visible guests"></th>
                   <th>#</th>
                   <th>Guest / Family</th>
                   <th>Phone Number</th>
@@ -733,7 +822,7 @@
               </thead>
               <tbody id="guests-tbody">
                 <tr>
-                  <td colspan="9" style="text-align: center; color: #826a7e; padding: 24px;">Loading guest list...</td>
+                  <td colspan="10" style="text-align: center; color: #826a7e; padding: 24px;">Loading guest list...</td>
                 </tr>
               </tbody>
             </table>
@@ -741,6 +830,19 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- Floating Glassmorphic Selection Action Dock (2 Floating Buttons: RSVP Invite + Reminder) -->
+  <div id="floating-action-dock" class="floating-action-dock" role="region" aria-label="Selected guest actions">
+    <span class="float-count-pill" id="float-selected-count">☑ 0 Selected</span>
+    <button type="button" class="float-link-btn" id="float-select-visible" title="Select all visible guests in the table">Select Visible</button>
+    <button type="button" class="float-link-btn" id="float-clear-selection" title="Clear selection">Clear</button>
+    <button type="button" class="btn btn-send-wa float-btn" id="float-send-rsvp" disabled title="Send personalized RSVP invitation to selected guests">
+      <span>📲 Send RSVP Invite</span>
+    </button>
+    <button type="button" class="btn btn-remind float-btn" id="float-send-reminder" disabled title="Send WhatsApp reminder to selected guests">
+      <span>☀️ Send Reminder</span>
+    </button>
   </div>
 
   <div id="toast" class="toast-msg"></div>
