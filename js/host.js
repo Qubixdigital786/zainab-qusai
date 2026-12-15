@@ -34,6 +34,9 @@
   const btnStopBatch = byId('btn-stop-batch');
   const selectAllCb = byId('select-all-guests');
   const floatSelectedCount = byId('float-selected-count');
+  const floatBatchProgress = byId('float-batch-progress');
+  const floatBatchText = byId('float-batch-text');
+  const floatStopBatch = byId('float-stop-batch');
   const floatSelectVisible = byId('float-select-visible');
   const floatClearSelection = byId('float-clear-selection');
   const floatSendRsvp = byId('float-send-rsvp');
@@ -95,15 +98,22 @@
   if (batchStartInp) batchStartInp.addEventListener('input', updateRangePreview);
   if (batchEndInp) batchEndInp.addEventListener('input', updateRangePreview);
 
-  if (btnStopBatch) {
-    btnStopBatch.addEventListener('click', () => {
-      if (!batchRunning) return;
-      stopBatchRequested = true;
+  function requestStopBatch() {
+    if (!batchRunning) return;
+    stopBatchRequested = true;
+    if (btnStopBatch) {
       btnStopBatch.disabled = true;
       btnStopBatch.textContent = 'Stopping...';
-      showToast('Stopping after current message...', 3000);
-    });
+    }
+    if (floatStopBatch) {
+      floatStopBatch.disabled = true;
+      floatStopBatch.textContent = 'Stopping...';
+    }
+    showToast('Stopping after current message...', 3000);
   }
+
+  if (btnStopBatch) btnStopBatch.addEventListener('click', requestStopBatch);
+  if (floatStopBatch) floatStopBatch.addEventListener('click', requestStopBatch);
 
   const WA_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-5.46-4.45-9.92-9.91-9.92zm0 18.15c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.18 8.18 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24 4.54 0 8.24 3.7 8.24 8.24s-3.7 8.24-8.24 8.24zm4.52-6.17c-.25-.12-1.47-.72-1.7-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.24-1.48-1.39-1.73-.14-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.12-.14.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.4-.42-.56-.43h-.47c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.75.59.26 1.05.41 1.41.53.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.07.15-1.18-.06-.11-.22-.18-.47-.3z"/></svg>';
 
@@ -1008,11 +1018,29 @@
     let sentCount = 0, failedCount = 0, skippedCount = 0, stoppedReason = '';
     batchRunning = true;
     stopBatchRequested = false;
+
+    function updateLiveProgress(statusText, isError = false) {
+      if (floatBatchProgress && floatBatchText) {
+        floatBatchProgress.hidden = false;
+        floatBatchProgress.classList.toggle('is-error', isError);
+        floatBatchText.textContent = statusText;
+      }
+      if (batchRangePreview && batchRunning) {
+        batchRangePreview.textContent = statusText;
+      }
+    }
+
     if (btnStopBatch) {
       btnStopBatch.hidden = false;
       btnStopBatch.disabled = false;
       btnStopBatch.textContent = '⏹ Stop Batch';
     }
+    if (floatStopBatch) {
+      floatStopBatch.hidden = false;
+      floatStopBatch.disabled = false;
+      floatStopBatch.textContent = '⏹ Stop';
+    }
+    updateLiveProgress(`📤 Sent 0 / ${items.length} · Starting…`);
     updateSelectionUi();
 
     try {
@@ -1024,6 +1052,7 @@
         const g = items[i];
         const posLabel = `${i + 1} of ${items.length}` + (startOffset ? ` (Pending #${startOffset + i + 1})` : '');
         showAlert(actionStatus, `${label} ${posLabel}: ${g.name}…`, 'success');
+        updateLiveProgress(`📤 Sent ${sentCount} / ${items.length} · Sending ${g.name}…`);
         try {
           const data = await sendOne(g);
           if (!data || data.success === false) {
@@ -1032,6 +1061,7 @@
             throw errObj;
           }
           sentCount++;
+          updateLiveProgress(`📤 Sent ${sentCount} / ${items.length}`);
         } catch (err) {
           const msg = err?.message || 'Failed';
           if (err?.invalidWhatsApp || /not registered on whatsapp/i.test(msg)) {
@@ -1052,13 +1082,11 @@
           const isCooldown = sentCount > 0 && sentCount % 15 === 0;
           const delayMs = isCooldown ? 180000 : (22000 + Math.floor(Math.random() * 16000));
           const completed = await sleepCancellable(delayMs, secLeft => {
-            showAlert(
-              actionStatus,
-              isCooldown
-                ? `Sent ${sentCount} of ${items.length} · 🛡️ 3-min WhatsApp safety break (${secLeft}s left)…`
-                : `Sent ${sentCount} of ${items.length} · Waiting ${secLeft}s anti-ban delay before next message…`,
-              'success'
-            );
+            const msgText = isCooldown
+              ? `Sent ${sentCount} of ${items.length} · 🛡️ 3-min WhatsApp safety break (${secLeft}s left)…`
+              : `Sent ${sentCount} of ${items.length} · Waiting ${secLeft}s anti-ban delay before next message…`;
+            showAlert(actionStatus, msgText, 'success');
+            updateLiveProgress(`📤 Sent ${sentCount} / ${items.length} · ⏳ ${secLeft}s${isCooldown ? ' break' : ''}`);
           });
           if (!completed) {
             stoppedReason = `Stopped by you after ${sentCount} sent`;
@@ -1070,6 +1098,12 @@
       batchRunning = false;
       stopBatchRequested = false;
       if (btnStopBatch) btnStopBatch.hidden = true;
+      if (floatStopBatch) floatStopBatch.hidden = true;
+      const parts = [`Sent ${sentCount} / ${items.length}`];
+      if (failedCount) parts.push(`${failedCount} failed`);
+      if (skippedCount) parts.push(`${skippedCount} skipped`);
+      updateLiveProgress((stoppedReason ? '⏹ ' : '✓ ') + parts.join(' · '), Boolean(stoppedReason || failedCount));
+      updateRangePreview();
       updateSelectionUi();
     }
     return { sentCount, failedCount, skippedCount, stoppedReason };
