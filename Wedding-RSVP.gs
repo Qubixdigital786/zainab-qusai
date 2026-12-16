@@ -226,24 +226,74 @@ function showExcelLink_() {
   );
 }
 
+function getSelectedWeddingGuest_() {
+  const sheet = SpreadsheetApp.getActiveSheet();
+  if (!sheet || sheet.getName() !== WEDDING.tab) return null;
+  const range = SpreadsheetApp.getActiveRange();
+  if (!range) return null;
+  const rowNum = range.getRow();
+  if (rowNum < 2 || rowNum > sheet.getLastRow()) return { rowNum: 0 };
+  const row = sheet.getRange(rowNum, 1, 1, COLUMNS.length).getValues()[0];
+  const name = String(row[COL.name] || '').trim();
+  const phone = String(row[COL.phone] || '').trim();
+  const g = Number(row[COL.g]);
+  const l = Number(row[COL.l]);
+  const token = String(row[COL.token] || '').trim();
+  if (!name && !phone) return { rowNum: 0 };
+
+  let waDirectUrl = '';
+  let inviteUrl = '';
+  if (token && phone) {
+    inviteUrl = link_(token, name);
+    const digits = phone.replace(/[^\d]/g, '');
+    const msg = invitationText(name, isNaN(g) ? 0 : g, isNaN(l) ? 0 : l, inviteUrl);
+    if (digits) waDirectUrl = 'https://wa.me/' + digits + '?text=' + encodeURIComponent(msg);
+  }
+
+  return {
+    rowNum,
+    name,
+    phone,
+    g: isNaN(g) ? 2 : g,
+    l: isNaN(l) ? 2 : l,
+    token,
+    inviteUrl,
+    waDirectUrl
+  };
+}
+
 function showWeddingAdmin_() {
+  const initialGuest = getSelectedWeddingGuest_();
+  const initialJson = JSON.stringify(initialGuest || null).replace(/</g, '\\u003c');
   const html = `
     <style>
       body { font-family: system-ui, -apple-system, sans-serif; font-size: 14px; color: #3c2438; padding: 14px; background: #fffcf8; }
-      label { display: block; font-weight: 600; margin-top: 14px; margin-bottom: 4px; font-size: 13px; color: #512b48; }
-      input, button { font: inherit; padding: 9px 12px; width: 100%; box-sizing: border-box; border: 1.5px solid #cbbaa8; border-radius: 8px; }
+      label { display: block; font-weight: 600; margin-top: 12px; margin-bottom: 4px; font-size: 13px; color: #512b48; }
+      input, button, a.btn-wa { font: inherit; padding: 9px 12px; width: 100%; box-sizing: border-box; border: 1.5px solid #cbbaa8; border-radius: 8px; }
       input:focus { border-color: #512b48; outline: none; }
       .row { display: flex; gap: 10px; }
       .col { flex: 1; }
-      button { color: white; background: #512b48; border: 0; font-weight: 600; margin-top: 18px; cursor: pointer; }
+      button { color: white; background: #512b48; border: 0; font-weight: 600; margin-top: 14px; cursor: pointer; }
       button:hover { background: #3b1d34; }
+      .btn-wa { display: block; text-align: center; text-decoration: none; background: #1e7039; color: #fff; border: 0; font-weight: 600; margin-top: 10px; cursor: pointer; }
+      .btn-wa:hover { background: #15562b; }
+      .row-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 10px; background: #f6efe7; border: 1px solid #dfd0c0; border-radius: 8px; font-size: 12px; color: #512b48; margin-bottom: 6px; }
+      .mini-btn { width: auto; margin: 0; padding: 4px 8px; font-size: 11px; background: #fff; color: #512b48; border: 1px solid #cbbaa8; border-radius: 6px; }
+      .mini-btn:hover { background: #efe4d7; }
       .hint { font-size: 12px; color: #7f677d; margin-top: 3px; }
-      #status { margin-top: 14px; font-weight: 600; font-size: 13px; }
+      #status { margin-top: 12px; font-weight: 600; font-size: 13px; }
       a { color: #512b48; font-weight: 600; word-break: break-all; }
     </style>
+    <div class="row-bar">
+      <span id="row-badge">Click any row in sheet to auto-fill</span>
+      <span style="display:flex;gap:4px;">
+        <button type="button" class="mini-btn" id="reload-row-btn" title="Reload selected sheet row">🔄</button>
+        <button type="button" class="mini-btn" id="clear-form-btn" title="Clear form for new guest">Clear</button>
+      </span>
+    </div>
     <form id="form">
       <label>Guest / Family Name</label>
-      <input name="family" required maxlength="100" placeholder="e.g. Murtaza Bhai &amp; Family">
+      <input name="family" id="family-input" required maxlength="100" placeholder="e.g. Murtaza Bhai &amp; Family">
       
       <label>WhatsApp Number</label>
       <input name="phone" id="phone-input" type="tel" value="+91 " required placeholder="+91 9876543210">
@@ -252,46 +302,139 @@ function showWeddingAdmin_() {
       <div class="row">
         <div class="col">
           <label>Gents Invited (مرد)</label>
-          <input name="g" type="number" min="0" max="25" value="2" required>
+          <input name="g" id="g-input" type="number" min="0" max="25" value="2" required>
         </div>
         <div class="col">
           <label>Ladies Invited (بيراو)</label>
-          <input name="l" type="number" min="0" max="25" value="2" required>
+          <input name="l" id="l-input" type="number" min="0" max="25" value="2" required>
         </div>
       </div>
       
       <button id="submit-btn" type="submit">💾 Save &amp; Send WhatsApp Invitation</button>
+      <button id="wa-manual-btn" type="button" class="btn-wa">💬 Open in WhatsApp (Manual)</button>
     </form>
     <p id="status" role="status"></p>
     <p><a id="link" target="_blank"></a></p>
     <script>
+      const familyEl = document.getElementById('family-input');
       const phoneEl = document.getElementById('phone-input');
+      const gEl = document.getElementById('g-input');
+      const lEl = document.getElementById('l-input');
+      const badgeEl = document.getElementById('row-badge');
+      const statusEl = document.getElementById('status');
+      const linkEl = document.getElementById('link');
+      const waManualBtn = document.getElementById('wa-manual-btn');
+
+      let lastRowNum = 0;
+      let currentGuest = null;
+      let isPolling = false;
+
+      function applyRowData(g) {
+        if (!g || !g.rowNum) return;
+        currentGuest = g;
+        lastRowNum = g.rowNum;
+        familyEl.value = g.name || '';
+        phoneEl.value = g.phone ? (String(g.phone).startsWith('+') ? g.phone : '+' + g.phone) : '+91 ';
+        gEl.value = g.g ?? 2;
+        lEl.value = g.l ?? 2;
+        badgeEl.textContent = '✓ Row #' + g.rowNum + ' loaded';
+        if (g.inviteUrl) {
+          linkEl.href = g.inviteUrl;
+          linkEl.textContent = '👉 Open & Preview Personal Invitation';
+        } else {
+          linkEl.textContent = '';
+        }
+        statusEl.textContent = '';
+      }
+
+      const initial = ${initialJson};
+      if (initial && initial.rowNum) applyRowData(initial);
+
+      function pollSelectedRow(force) {
+        if (isPolling) return;
+        isPolling = true;
+        google.script.run
+          .withSuccessHandler(g => {
+            isPolling = false;
+            if (!g || !g.rowNum) return;
+            if (force || g.rowNum !== lastRowNum) {
+              applyRowData(g);
+            }
+          })
+          .withFailureHandler(() => { isPolling = false; })
+          .getSelectedWeddingGuest_();
+      }
+
+      setInterval(() => pollSelectedRow(false), 1400);
+
+      document.getElementById('reload-row-btn').addEventListener('click', () => pollSelectedRow(true));
+      document.getElementById('clear-form-btn').addEventListener('click', () => {
+        currentGuest = null;
+        familyEl.value = '';
+        phoneEl.value = '+91 ';
+        gEl.value = 2;
+        lEl.value = 2;
+        badgeEl.textContent = 'New guest mode (click any row to load)';
+        linkEl.textContent = '';
+        statusEl.textContent = '';
+      });
+
       phoneEl.addEventListener('input', function() {
         if (!this.value.startsWith('+')) {
           this.value = '+91 ' + this.value.replace(/[^0-9]/g, '');
         }
       });
+
+      waManualBtn.addEventListener('click', function() {
+        if (currentGuest && currentGuest.waDirectUrl && familyEl.value.trim() === (currentGuest.name || '').trim()) {
+          window.open(currentGuest.waDirectUrl, '_blank', 'noopener');
+          return;
+        }
+        waManualBtn.disabled = true;
+        statusEl.textContent = 'Preparing personalized WhatsApp link...';
+        statusEl.style.color = '#512b48';
+        google.script.run
+          .withFailureHandler(err => {
+            statusEl.textContent = 'Error: ' + err.message;
+            statusEl.style.color = '#9c2727';
+            waManualBtn.disabled = false;
+          })
+          .withSuccessHandler(v => {
+            waManualBtn.disabled = false;
+            const digits = phoneEl.value.replace(/[^\\d]/g, '');
+            const url = v.waDirectUrl || ('https://wa.me/' + digits + '?text=' + encodeURIComponent(v.url));
+            window.open(url, '_blank', 'noopener');
+            statusEl.textContent = '✓ Opened in WhatsApp!';
+            statusEl.style.color = '#1e7039';
+          })
+          .createWeddingInviteDirect({
+            name: familyEl.value,
+            phone: phoneEl.value,
+            g: +gEl.value,
+            l: +lEl.value,
+            skipWhatsApp: true
+          });
+      });
+
       document.getElementById('form').onsubmit = function(e) {
         e.preventDefault();
         const f = this.elements;
         const b = document.getElementById('submit-btn');
-        const s = document.getElementById('status');
-        const a = document.getElementById('link');
         b.disabled = true;
-        s.textContent = 'Saving in sheet & sending WhatsApp invitation...';
-        s.style.color = '#512b48';
-        a.textContent = '';
+        statusEl.textContent = 'Saving in sheet & sending WhatsApp invitation...';
+        statusEl.style.color = '#512b48';
+        linkEl.textContent = '';
         google.script.run
           .withFailureHandler(err => {
-            s.textContent = 'Error: ' + err.message;
-            s.style.color = '#9c2727';
+            statusEl.textContent = 'Error: ' + err.message;
+            statusEl.style.color = '#9c2727';
             b.disabled = false;
           })
           .withSuccessHandler(v => {
-            s.textContent = '✓ Saved in Sheet! WhatsApp: ' + v.status;
-            s.style.color = '#1e7039';
-            a.href = v.url;
-            a.textContent = '👉 Open & Preview Personal Invitation';
+            statusEl.textContent = '✓ Saved in Sheet! WhatsApp: ' + v.status;
+            statusEl.style.color = '#1e7039';
+            linkEl.href = v.url;
+            linkEl.textContent = '👉 Open & Preview Personal Invitation';
             b.disabled = false;
           })
           .createWeddingInviteDirect({
@@ -341,7 +484,9 @@ function createWeddingInviteDirect(details) {
       if (details.skipWhatsApp) {
         if (!row[COL.sent]) row[COL.sent] = 'Pending';
         writeRow_(sheet, idx, row);
-        return { url, token, status: 'Pending', updated: true, skipWhatsAppAck: true };
+        const waMsg = invitationText(name, g, l, url);
+        const waDirectUrl = 'https://wa.me/' + phone.replace(/[^\d]/g, '') + '?text=' + encodeURIComponent(waMsg);
+        return { url, token, waDirectUrl, status: 'Pending', updated: true, skipWhatsAppAck: true };
       }
       const inviteMsg = invitationText(name, g, l, url);
       try {
@@ -359,7 +504,9 @@ function createWeddingInviteDirect(details) {
     if (details.skipWhatsApp) {
       row[COL.sent] = 'Pending';
       writeRow_(sheet, sheet.getLastRow() + 1, row);
-      return { url, token, status: 'Pending', skipWhatsAppAck: true };
+      const waMsg = invitationText(name, g, l, url);
+      const waDirectUrl = 'https://wa.me/' + phone.replace(/[^\d]/g, '') + '?text=' + encodeURIComponent(waMsg);
+      return { url, token, waDirectUrl, status: 'Pending', skipWhatsAppAck: true };
     }
 
     const inviteMsg = invitationText(name, g, l, url);
