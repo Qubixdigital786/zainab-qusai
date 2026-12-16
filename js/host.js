@@ -185,6 +185,29 @@
     return `${getSiteBaseUrl()}/?invite=${encodeURIComponent(token || '')}`;
   }
 
+  function buildDirectWhatsAppUrl(g, token) {
+    let digits = String(g.phone || '').replace(/[^\d]/g, '');
+    if (digits.length === 10) digits = '91' + digits;
+    if (!digits) return '';
+    const displayName = String(g.name || '').replace(/[\r\n\t]+/g, ' ').replace(/\*/g, '').trim() || 'Our Honoured Guest';
+    const gents = g.gentsAllocated ?? 0;
+    const ladies = g.ladiesAllocated ?? 0;
+    const link = getCleanInviteUrl(token);
+    const fullMsg = [
+      'From: *MURTAZA SHABBIR GHASIA*',
+      `Dear *${displayName}*`,
+      '𝑳𝒊𝒌𝒆 𝒃𝒖𝒕𝒕𝒆𝒓𝒇𝒍𝒊𝒆𝒔 𝒔𝒑𝒓𝒆𝒂𝒅𝒊𝒏𝒈 𝒕𝒉𝒆𝒊𝒓 𝒘𝒊𝒏𝒈𝒔 𝒊𝒏𝒕𝒐 𝒂 𝒃𝒆𝒂𝒖𝒕𝒊𝒇𝒖𝒍 𝒏𝒆𝒘 𝒃𝒆𝒈𝒊𝒏𝒏𝒊𝒏𝒈, 𝒐𝒖𝒓 𝒉𝒆𝒂𝒓𝒕𝒔 𝒇𝒍𝒖𝒕𝒕𝒆𝒓 𝒘𝒊𝒕𝒉 𝒋𝒐𝒚 𝒂𝒔 𝒘𝒆 𝒊𝒏𝒗𝒊𝒕𝒆 𝒚𝒐𝒖 𝒕𝒐 𝒃𝒆 𝒂 𝒑𝒂𝒓𝒕 𝒐𝒇 𝒐𝒖𝒓 𝒔𝒑𝒆𝒄𝒊𝒂𝒍 𝒄𝒆𝒍𝒆𝒃𝒓𝒂𝒕𝒊𝒐𝒏. 🦋',
+      '*👰Zᴀɪɴᴀʙ Wᴇᴅꜱ Mᴜʟʟᴀ Qᴜꜱᴀɪ🤵*',
+      "🗓️Date: *13th January Wednesday '2027*",
+      `⭐ Invites:\n\n*Gents ( ${gents} )*\n\n*Ladies ( ${ladies} )*`,
+      `✨ *Open your personal invitation & RSVP:*\n\n${link}`,
+      '*From MURTAZA SHABBIR BHAI GHASIA & Family*✨\n+91 96876 28226',
+      'Izan Qubool Kari Aap Zaroor Padharjo. Shukran!',
+      '🪻 *Kindly confirm your presence on RSVP* 🪻'
+    ].join('\n\n');
+    return `https://wa.me/${digits}?text=${encodeURIComponent(fullMsg)}`;
+  }
+
   function formatPhoneInput(phone) {
     const cleaned = String(phone || '').trim();
     if (!cleaned) return '+91 ';
@@ -665,6 +688,10 @@
       const thankBtn = `<button type="button" class="btn-mini ${g.postWeddingThankYouSent ? 'btn-mini-thanked' : ''}" data-thank-guest="${escapeHtml(token)}" ${!g.phone || g.postWeddingThankYouSent ? 'disabled' : ''} title="${g.postWeddingThankYouSent ? 'Post-wedding thank-you already sent' : 'Send post-wedding thank-you on WhatsApp'}">${thankLabel}</button>`;
 
       const inviteUrl = getCleanInviteUrl(token);
+      const waDirectUrl = buildDirectWhatsAppUrl(g, token);
+      const waDirectBtn = waDirectUrl
+        ? `<a href="${escapeHtml(waDirectUrl)}" target="_blank" rel="noopener noreferrer" class="btn-mini" style="background:#e9f6ec;border-color:#9bd1a7;color:#165e2d;" title="Open WhatsApp chat with full personalized message & link">💬 WhatsApp</a>`
+        : `<button type="button" class="btn-mini" disabled title="No WhatsApp number">💬 WhatsApp</button>`;
 
       return `
         <tr class="${isChecked ? 'is-selected' : ''}">
@@ -682,6 +709,7 @@
           <td>${attendedBtn}</td>
           <td>
             <div class="action-icons">
+              ${waDirectBtn}
               <button type="button" class="btn-mini" data-invite-guest="${escapeHtml(token)}" ${!g.phone ? 'disabled' : ''} title="Send WhatsApp Invite">📲 Invite</button>
               <button type="button" class="btn-mini" data-remind-guest="${escapeHtml(token)}" ${!g.phone || isDeclined ? 'disabled' : ''} title="Send WhatsApp Reminder">☀️ Remind</button>
               ${thankBtn}
