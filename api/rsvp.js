@@ -1,10 +1,6 @@
-const {thankYouText, resolveSheetWebAppUrl} = require('../wedding-messages');
+const {thankYouText, resolveSheetWebAppUrl, getWaConfig} = require('../wedding-messages');
 // Vercel Serverless Function: Guest RSVP & WhatsApp Thank You
-const WA_CONFIG = {
-  baseUrl: (process.env.OPENWA_BASE_URL || '').replace(/\/+$/, '') + '/api',
-  apiKey: process.env.OPENWA_API_KEY || '',
-  instanceId: process.env.OPENWA_SESSION || ''
-};
+const WA_CONFIG = getWaConfig();
 
 const SHEET_WEBAPP_URL = resolveSheetWebAppUrl();
 

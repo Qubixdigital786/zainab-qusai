@@ -1,9 +1,6 @@
 // Vercel Serverless Function: Check WhatsApp Gateway Status
-const WA_CONFIG = {
-  baseUrl: (process.env.OPENWA_BASE_URL || '').replace(/\/+$/, '') + '/api',
-  apiKey: process.env.OPENWA_API_KEY || '',
-  instanceId: process.env.OPENWA_SESSION || ''
-};
+const { getWaConfig } = require('../wedding-messages');
+const WA_CONFIG = getWaConfig();
 
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');

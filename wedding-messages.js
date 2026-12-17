@@ -98,7 +98,32 @@ async function dispatchSheetInvitation(webAppUrl, payload) {
   return data;
 }
 
+const { createHash, timingSafeEqual } = require('crypto');
+
+const DEFAULT_OPENWA_BASE_URL = 'http://72.60.96.183:2886';
+const DEFAULT_OPENWA_API_KEY = 'owa_k1_c55d4ca25c4d0166369ecd94a1b9a971248329b93fb4fbf990c2b855ba11656e';
+const DEFAULT_OPENWA_SESSION = 'e35e85d9-b29a-43bf-9873-85a9356a4bc9';
+
+function getWaConfig() {
+  const base = (process.env.OPENWA_BASE_URL || DEFAULT_OPENWA_BASE_URL).trim().replace(/\/+$/, '');
+  return {
+    baseUrl: base + '/api',
+    apiKey: (process.env.OPENWA_API_KEY || DEFAULT_OPENWA_API_KEY).trim(),
+    instanceId: (process.env.OPENWA_SESSION || DEFAULT_OPENWA_SESSION).trim()
+  };
+}
+
+function isAuthorizedHost(req) {
+  const hostKey = (process.env.WEDDING_ADMIN_KEY || '').trim();
+  if (!hostKey) return true;
+  const givenKey = String(req.headers['x-host-key'] || '');
+  const digest = value => createHash('sha256').update(value).digest();
+  return timingSafeEqual(digest(hostKey), digest(givenKey));
+}
+
 module.exports = {
+  getWaConfig,
+  isAuthorizedHost,
   dispatchSheetInvitation,
   publicSiteOrigin,
   invitationText,

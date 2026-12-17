@@ -1,11 +1,6 @@
-const { createHash, timingSafeEqual } = require('crypto');
-const { invitationText, resolveSheetWebAppUrl } = require('../wedding-messages');
+const { invitationText, resolveSheetWebAppUrl, getWaConfig, isAuthorizedHost } = require('../wedding-messages');
 
-const WA_CONFIG = {
-  baseUrl: (process.env.OPENWA_BASE_URL || '').replace(/\/+$/, '') + '/api',
-  apiKey: process.env.OPENWA_API_KEY || '',
-  instanceId: process.env.OPENWA_SESSION || ''
-};
+const WA_CONFIG = getWaConfig();
 
 const SHEET_WEBAPP_URL = resolveSheetWebAppUrl();
 
@@ -41,10 +36,7 @@ module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Host-Key');
   if (req.method === 'OPTIONS') return res.status(200).end();
-  const hostKey = process.env.WEDDING_ADMIN_KEY || '';
-  const givenKey = String(req.headers['x-host-key'] || '');
-  const digest = value => createHash('sha256').update(value).digest();
-  if (!hostKey || !timingSafeEqual(digest(hostKey), digest(givenKey))) {
+  if (!isAuthorizedHost(req)) {
     return res.status(401).json({ error: 'A valid host key is required.' });
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'Use POST.' });
