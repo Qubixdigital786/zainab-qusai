@@ -40,30 +40,15 @@ Scrolling up retraces the story. Guests who prefer reduced motion see the cover,
   2. Gents and ladies counts in the invitation.
   3. The name and counts in the RSVP form.
 
-### Host invitations, Excel and WhatsApp
+### WhatsApp and account restrictions
 
-Run the included Python service for live invitations. The standalone HTML is a design preview. Existing name/count query links still personalize the page, while saved invitations use private links for RSVP updates.
+Automatic OpenWA sending is disabled in this version. Random delays and contact checks do not guarantee compliance or prevent restrictions. The cause of a particular restriction can only be confirmed by WhatsApp. Stop the existing OpenWA service, unlink its device in WhatsApp, and use the review option shown in WhatsApp if available. Revoke and rotate the OpenWA API key: it was exposed in this repository and remains in Git history. Remove the old key from deployments and script properties as well.
 
-1. Use Python 3.10 or later on an always-on server. Install the dependencies with `python -m pip install -r requirements.txt`.
-2. Set these environment variables in the service settings.
+The Google Apps Script is deployed separately: replace its code with `Wedding-RSVP.gs`, deploy a new web app version, and remove the `processWeddingMessages_` time trigger in Apps Script. A GitHub push alone does not update a deployed script or stop an existing trigger. Run `setupWedding` in the updated script to remove that trigger. Until the script is updated, the application may refuse operations that could cause the old script to send messages.
 
-| Setting | Value |
-| --- | --- |
-| WEDDING_PUBLIC_URL | Public HTTPS origin for the invitation, e.g. https://wedding.example.com |
-| WEDDING_ADMIN_KEY | A separate private host password of at least 20 characters |
-| OPENWA_BASE_URL | Your OpenWA HTTPS origin, without /api. When both services share a host and gateway port 2886 is bound locally, use http://127.0.0.1:2886 |
-| OPENWA_API_KEY | An operator key for the connected WhatsApp session, supplied through server secrets |
-| OPENWA_SESSION | Defaults to the instance ID supplied for this wedding |
-| WEDDING_DATA | Writable persistent private directory for the database and Excel workbook |
-| PORT | Local server port, default 8090 |
-| WEDDING_BIND | Listen address, default 127.0.0.1 |
+To restore automation, use the [official WhatsApp Business Platform](https://developers.facebook.com/documentation/business-messaging/whatsapp/about-the-platform). Obtain and record each recipient's opt-in, honor opt-outs, and use approved templates when required by the [WhatsApp Business Messaging Policy](https://whatsappbusiness.com/policy/). A human handoff is required for automated responses during the customer-service window. The official integration, consent management, templates, credentials and provider setup are **not implemented** here. No integration can guarantee that WhatsApp will never restrict an account. The admin guest directory offers individual manual WhatsApp links.
 
-3. Run `python wedding_server.py` as one continuously running service with automatic restarts and a persistent data volume. Route the public HTTPS origin to that service for both the website and /api paths. The service serves only the invitation pages and public assets. Keep server configuration and the data directory outside public static hosting.
-4. Open /admin.html and enter the host key. Enter a family name, WhatsApp number and invited gents/ladies counts. **Save & send invitation** records the guest and queues a personalized message. Copy the saved link if you need to share it again. Submitting identical details for the same phone returns that invitation.
-5. Guests use their personal link to confirm, decline, or change their reply. The system updates the same workbook row and queues a thank-you for each changed reply. The Invitations tab separates invited counts from confirmed counts. **Download Excel guest list** gets the current .xlsx file. The server refreshes its master workbook automatically. Downloaded copies are snapshots.
-6. On 13 January 2027 the service starts sending reminders at 9:00 AM India time to confirmed guests and families who have yet to reply. If restarted that morning it catches up before noon. Declined invitations are skipped.
-
-The WhatsApp tab shows queued, accepted by the gateway, skipped, or needs review. A gateway acceptance is distinct from delivery to a phone. Use OpenWA v0.25 or newer for retry deduplication. If a message needs review, check the linked WhatsApp account before resending manually. Back up the private data directory to preserve invitation links, current RSVP records, and pending sends. The workbook shows the latest RSVP for each family.
+Run `node server.js` or deploy the Vercel application with its required sheet settings. Preserve backups of invitation and RSVP data. See also [WhatsApp's Terms of Service](https://www.whatsapp.com/legal/terms-of-service).
 
 ### Google Sheets live copy
 

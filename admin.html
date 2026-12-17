@@ -784,24 +784,18 @@
             <input type="number" id="batch-end" min="1" placeholder="All" title="Leave blank to send from Start # to the end, or enter a number (e.g. 75) to stop at that user" style="width: 80px; padding: 5px 8px; font-size: 13px;">
           </label>
           <button type="button" class="btn btn-sm" id="btn-stop-batch" hidden style="background: #a92424; color: #fff;">⏹ Stop Batch</button>
-          <span id="batch-range-preview" style="color: #6d546b; font-size: 12.5px;">Leave To # blank to send from Start # onward (22–38s anti-ban delay + 3 min break every 15 msgs).</span>
+          <span id="batch-range-preview" style="color: #6d546b; font-size: 12.5px;">Automatic WhatsApp sending is disabled.</span>
         </div>
 
-        <details style="margin-bottom: 12px; padding: 10px 14px; background: #f8f2f6; border: 1px solid #dccad8; border-radius: 10px; font-size: 13px;">
-          <summary style="cursor: pointer; font-weight: 700; color: #512b48;">🛡️ WhatsApp Anti-Ban Rules &amp; How to Avoid Restrictions (Read Before Bulk Sending)</summary>
-          <ul style="margin: 8px 0 2px 18px; line-height: 1.55; color: #472d44;">
-            <li><strong>Why bans happen (`reachout_timelock`):</strong> WhatsApp blocks new chats for 24h if a number sends fast automated messages with links to many unsaved contacts in a short burst (like 53 in 14 min).</li>
-            <li><strong>Safe daily / batch pacing:</strong> Send in small ranges using <strong>Start # → To #</strong> (e.g. <strong>20–25 guests per batch</strong>) and wait <strong>1–2 hours</strong> between batches. For brand-new numbers, warm up with 15–20/day for the first few days.</li>
-            <li><strong>Built-in automatic protection:</strong> Every invite now verifies the number is on WhatsApp first (<code>contacts/check</code>), waits <strong>22–38 seconds</strong> randomly between cold messages, rests <strong>3 minutes every 15 messages</strong>, and <strong>auto-stops immediately</strong> if WhatsApp restricts or disconnects.</li>
-            <li><strong>Never force a restricted session:</strong> If WhatsApp shows a lock or QR disconnect, wait until the timer expires — retrying immediately causes longer or permanent bans.</li>
-          </ul>
-        </details>
+        <div class="box-card" style="margin-bottom: 12px;">
+          <strong>Automatic WhatsApp sending is disabled.</strong> Random delays do not prevent restrictions. Use the manual WhatsApp link for individual messages, or set up the official WhatsApp Business Platform with recipient opt-in and approved templates. See the README for account recovery steps.
+        </div>
 
         <div id="guest-import"></div>
         <div id="schedule-card" class="box-card" style="margin-top: 14px; background: #fffaf5; border: 1px solid #e6d8c9;">
           <h3 style="margin: 0 0 8px; font-size: 16px; color: #512b48;">⏰ Automated Reminders &amp; Post-Wedding Thank-You Schedule</h3>
           <p class="note-hint" style="margin: 0 0 12px;">
-            Messages are sent individually (never broadcast) with automatic anti-ban pacing (max 10 per 5 min, 4–8s delay between guests).
+            Scheduled WhatsApp sending is disabled until a compliant messaging solution is configured.
           </p>
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; align-items: end;">
             <div>

@@ -1,11 +1,5 @@
 const {invitationText, resolveSheetWebAppUrl} = require('../wedding-messages');
 // Vercel Serverless Function: Guest Directory & Invitation Dispatcher
-const WA_CONFIG = {
-  baseUrl: (process.env.OPENWA_BASE_URL || 'http://72.60.96.183:2886').replace(/\/+$/, '') + '/api',
-  apiKey: process.env.OPENWA_API_KEY || 'owa_k1_c55d4ca25c4d0166369ecd94a1b9a971248329b93fb4fbf990c2b855ba11656e',
-  instanceId: process.env.OPENWA_SESSION || 'e35e85d9-b29a-43bf-9873-85a9356a4bc9'
-};
-
 const SHEET_WEBAPP_URL = resolveSheetWebAppUrl();
 
 function cleanPhoneNumber(phone) {
@@ -15,29 +9,8 @@ function cleanPhoneNumber(phone) {
   return cleaned;
 }
 
-async function sendWhatsApp(phone, text) {
-  const cleaned = cleanPhoneNumber(phone);
-  if (!cleaned) throw new Error('Invalid phone number');
-
-  const res = await fetch(`${WA_CONFIG.baseUrl}/sessions/${WA_CONFIG.instanceId}/messages/send-text`, {
-    method: 'POST',
-    headers: {
-      'X-API-Key': WA_CONFIG.apiKey,
-      'X-Requested-With': 'OpenWA-Dashboard',
-      'Content-Type': 'application/json',
-      'Accept': 'application/json'
-    },
-    body: JSON.stringify({
-      chatId: `${cleaned}@c.us`,
-      text: text
-    })
-  });
-
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.success === false || data.error) {
-    throw new Error(data.message || data.error || `WhatsApp gateway HTTP ${res.status}`);
-  }
-  return data;
+async function sendWhatsApp() {
+  throw new Error('Automated WhatsApp sending is paused.');
 }
 
 module.exports = async function handler(req, res) {
@@ -104,6 +77,10 @@ module.exports = async function handler(req, res) {
 
     if (webAppUrl) {
       try {
+        const capabilityUrl = new URL(webAppUrl);
+        capabilityUrl.searchParams.set('action', 'messaging_capabilities');
+        const capability = await fetch(capabilityUrl).then(r => r.json());
+        if (capability.safeNoWhatsapp !== true) return res.status(503).json({ error: 'Update and redeploy the Apps Script before saving; the old deployment may send WhatsApp messages.' });
         const resp = await fetch(webAppUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -138,7 +115,7 @@ module.exports = async function handler(req, res) {
       if (sheetResult.skipWhatsAppAck) {
         const inviteMsg = invitationText(body.name.trim(), gents, ladies, inviteUrl);
         let waResult = null;
-        let waStatus = 'Sent';
+        let waStatus = 'Paused';
         try {
           waResult = await sendWhatsApp(cleaned, inviteMsg);
           if (sheetResult.token) {
@@ -150,7 +127,7 @@ module.exports = async function handler(req, res) {
           }
         } catch (err) {
           waResult = { error: err.message };
-          waStatus = 'Failed';
+          waStatus = 'Paused';
         }
         return res.status(200).json({
           success: true,
@@ -165,40 +142,13 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({
         success: true,
         url: inviteUrl,
-        status: sheetResult.status || 'Sent',
+        status: 'Paused',
         needsAppsScriptUpdate: true,
         guest: { name: body.name.trim(), phone: '+' + cleaned, gentsAllocated: gents, ladiesAllocated: ladies, inviteUrl },
         sheetResult
       });
     }
-    if (!inviteUrl) {
-      const fallbackToken = Math.random().toString(36).substring(2) + Date.now().toString(36);
-      inviteUrl = `${siteBase}/?invite=${fallbackToken}`;
-    }
-
-    // Official WhatsApp Invitation Message
-    const inviteMsg = invitationText(body.name.trim(), gents, ladies, inviteUrl);
-
-    let waResult = null;
-    try {
-      waResult = await sendWhatsApp(cleaned, inviteMsg);
-    } catch (err) {
-      waResult = { error: err.message };
-    }
-
-    return res.status(200).json({
-      success: true,
-      url: inviteUrl,
-      guest: {
-        name: body.name.trim(),
-        phone: '+' + cleaned,
-        gentsAllocated: gents,
-        ladiesAllocated: ladies,
-        inviteUrl
-      },
-      waResult,
-      sheetResult
-    });
+    return res.status(503).json({ error: 'Configure the updated Apps Script to save invitations.' });
   }
 
   return res.status(405).json({ error: 'Method not allowed' });

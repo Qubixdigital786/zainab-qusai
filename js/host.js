@@ -246,6 +246,9 @@
   }
 
   async function callSheetApi(sheetUrl, params) {
+    if (['create_invite', 'send_invite', 'remind_guest', 'thank_guest', 'save_schedule'].includes(params.action)) {
+      throw Error('Direct Apps Script messaging is disabled. Update the Apps Script and use the server to save guests.');
+    }
     if (['create_invite', 'send_invite', 'remind_guest', 'thank_guest'].includes(params.action)) {
       // A response lost after dispatch must never replay the send through JSONP.
       const change = ['create_invite', 'send_invite'].includes(params.action);

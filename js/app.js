@@ -353,7 +353,7 @@ function initRSVP() {
         submitBtn.disabled = true;
         submitBtn.style.opacity = '0.75';
       }
-      showStatus('✨ Confirming your RSVP & sending WhatsApp message...', false, true);
+      showStatus('✨ Saving your RSVP...', false, true);
 
       const f = form.elements;
       const attending = f.attending.value;
@@ -408,29 +408,9 @@ function initRSVP() {
           }
         }
 
-        // 2. Reliable awaited Google Spreadsheet fallback (if API failed, timed out, or file://)
-        if ((!savedViaApi || sheetNeedsFallback) && sheetWebapp) {
-          try {
-            await fetch(sheetWebapp, {
-              method: 'POST',
-              mode: 'no-cors',
-              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-              body: JSON.stringify({
-                action: 'rsvp',
-                token: inviteToken || '',
-                name: payload.name,
-                attending: payload.attending,
-                gents: payload.gents,
-                ladies: payload.ladies,
-                message: payload.message,
-                phone: params.phone || '',
-                skipWhatsApp: Boolean(savedViaApi || (lastSavedSignature && lastSavedSignature === currentSig))
-              })
-            });
-          } catch (sheetErr) {
-            console.warn('Google Sheet sync note:', sheetErr);
-          }
-        }
+        // An older Apps Script deployment can ignore skipWhatsApp and send messages.
+        // Do not call it directly; the server checks that a safe version is deployed.
+        if (!savedViaApi) throw new Error('Unable to save your RSVP. Please try again.');
 
         lastSavedSignature = currentSig;
         showStatus(
@@ -440,7 +420,7 @@ function initRSVP() {
           true
         );
       } catch (err) {
-        showStatus('✓ Shukran! Your RSVP has been recorded.', true);
+        showStatus('Unable to save your RSVP. Please try again or contact the family.', false);
       } finally {
         isSubmitting = false;
         if (submitBtn) {

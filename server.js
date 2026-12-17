@@ -2,9 +2,7 @@
  * Qusai & Zainab Wedding Invitation & WhatsApp RSVP Server
  * - Serves Invitation Website & Admin Dashboard
  * - Auto-saves & auto-updates Excel (.xlsx & .csv)
- * - OpenWA WhatsApp API integration (Direct, Instant, No Host Key)
- * - Automated RSVP Thank You messages
- * - Automated & One-Click Event Morning Reminders
+ * - Automatic WhatsApp sending is paused pending a compliant integration
  */
 
 const http = require('http');
@@ -19,14 +17,6 @@ const DATA_DIR = path.join(__dirname, 'data');
 const GUESTS_FILE = path.join(DATA_DIR, 'guests.json');
 const EXCEL_FILE = path.join(__dirname, 'Wedding-Guests.xlsx');
 const CSV_FILE = path.join(DATA_DIR, 'wedding_rsvps.csv');
-
-// OpenWA Gateway Credentials
-const gatewayOrigin = (process.env.OPENWA_BASE_URL || 'http://72.60.96.183:2886').replace(/\/+$/, '');
-const WA_CONFIG = {
-  baseUrl: gatewayOrigin.endsWith('/api') ? gatewayOrigin : gatewayOrigin + '/api',
-  apiKey: process.env.OPENWA_API_KEY || '',
-  instanceId: process.env.OPENWA_SESSION || 'e35e85d9-b29a-43bf-9873-85a9356a4bc9'
-};
 
 const {invitationText, reminderText, thankYouText, postWeddingThankYouText, publicSiteOrigin, resolveSheetWebAppUrl} = require('./wedding-messages');
 
@@ -316,58 +306,11 @@ function cleanPhoneNumber(phone) {
 }
 
 async function sendWhatsAppMessage(phone, text, requestKey) {
-  if (!WA_CONFIG.apiKey) throw Error('Set OPENWA_API_KEY on the wedding server.');
-  const cleaned = cleanPhoneNumber(phone);
-  if (!cleaned) throw new Error('Invalid phone number');
-
-  const chatId = `${cleaned}@c.us`;
-  const urlStr = `${WA_CONFIG.baseUrl}/sessions/${WA_CONFIG.instanceId}/messages/send-text`;
-
-  const payload = {
-    chatId: chatId,
-    text: text
-  };
-
-  const res = await fetch(urlStr, {
-    method: 'POST',
-    headers: {
-      'X-API-Key': WA_CONFIG.apiKey,
-      ...(requestKey ? {'Idempotency-Key': requestKey} : {}),
-      'X-Requested-With': 'OpenWA-Dashboard',
-      'Content-Type': 'application/json',
-      'Accept': 'application/json'
-    },
-    body: JSON.stringify(payload)
-  });
-
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok || body.success === false || body.error) {
-    throw new Error(body.message || (typeof body.error === 'string' && body.error) || `WhatsApp API error ${res.status}`);
-  }
-
-  return body;
+  throw new Error('Automatic WhatsApp sending is disabled. Use an approved WhatsApp Business Platform integration.');
 }
 
 async function checkWhatsAppStatus() {
-  try {
-    const res = await fetch(`${WA_CONFIG.baseUrl}/sessions/${WA_CONFIG.instanceId}`, {
-      headers: {
-        'X-API-Key': WA_CONFIG.apiKey,
-        'X-Requested-With': 'OpenWA-Dashboard',
-        'Accept': 'application/json'
-      }
-    });
-    if (!res.ok) return { connected: false, error: `HTTP ${res.status}` };
-    const data = await res.json();
-    return {
-      connected: data.status === 'ready',
-      status: data.status,
-      phone: data.phone,
-      pushName: data.pushName
-    };
-  } catch (err) {
-    return { connected: false, error: err.message };
-  }
+  return { connected: false, status: 'Automatic sending disabled' };
 }
 
 function getInvitationMessage(guest, host) {
@@ -927,22 +870,10 @@ const server = http.createServer(async (req, res) => {
 });
 
 async function checkScheduledMessages() {
-  const now = Date.now();
-  const thanks = now >= autoThanksStart;
-  if (!thanks && (now < morningStart || now >= morningEnd)) return;
-  const guests = loadGuests().filter(g => g.phone && (thanks
-    ? g.attended && !g.postWeddingThankYouSent
-    : g.rsvpStatus === 'Yes' && !(g.reminderRequests || []).includes('event-morning')));
-  for (const guest of guests) {
-    try { await sendGuestFollowup(guest.token, thanks, 'event-morning', true); }
-    catch (err) { console.warn('Scheduled WhatsApp message:', err.message); }
-  }
+  // Scheduled sends are paused until a compliant messaging integration exists.
 }
 
 if (require.main === module) {
-  setInterval(checkScheduledMessages, 5 * 60 * 1000);
-  checkScheduledMessages();
-
   // Export initial Excel file on boot
   saveGuestsAndExportExcel(loadGuests());
 
@@ -951,8 +882,7 @@ if (require.main === module) {
     console.log(`  Wedding Invitation & WhatsApp RSVP Server running!`);
     console.log(`  URL: http://localhost:${PORT}`);
     console.log(`  Admin Dashboard: http://localhost:${PORT}/admin`);
-    console.log(`  OpenWA Gateway: ${WA_CONFIG.baseUrl}`);
-    console.log(`  Instance ID: ${WA_CONFIG.instanceId}`);
+    console.log('  Automatic WhatsApp sending: disabled');
     console.log(`  Excel File: ${EXCEL_FILE}`);
     console.log(`====================================================`);
   });

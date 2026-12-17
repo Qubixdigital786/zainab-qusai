@@ -1,11 +1,5 @@
 const {thankYouText, resolveSheetWebAppUrl} = require('../wedding-messages');
 // Vercel Serverless Function: Guest RSVP & WhatsApp Thank You
-const WA_CONFIG = {
-  baseUrl: 'http://72.60.96.183:2886/api',
-  apiKey: 'owa_k1_c55d4ca25c4d0166369ecd94a1b9a971248329b93fb4fbf990c2b855ba11656e',
-  instanceId: process.env.OPENWA_SESSION || 'e35e85d9-b29a-43bf-9873-85a9356a4bc9'
-};
-
 const SHEET_WEBAPP_URL = resolveSheetWebAppUrl();
 
 // In-memory deduplication cache (10-minute window) to prevent duplicate confirmation messages
@@ -37,30 +31,8 @@ function cleanPhoneNumber(phone) {
   return cleaned;
 }
 
-async function sendWhatsApp(phone, text, idempotencyKey) {
-  const cleaned = cleanPhoneNumber(phone);
-  if (!cleaned) throw new Error('Invalid phone number');
-
-  const res = await fetch(`${WA_CONFIG.baseUrl}/sessions/${WA_CONFIG.instanceId}/messages/send-text`, {
-    method: 'POST',
-    headers: {
-      'X-API-Key': WA_CONFIG.apiKey,
-      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
-      'X-Requested-With': 'OpenWA-Dashboard',
-      'Content-Type': 'application/json',
-      'Accept': 'application/json'
-    },
-    body: JSON.stringify({
-      chatId: `${cleaned}@c.us`,
-      text: text
-    })
-  });
-
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.success === false || data.error) {
-    throw new Error(data.message || data.error || `WhatsApp gateway HTTP ${res.status}`);
-  }
-  return data;
+async function sendWhatsApp() {
+  throw new Error('Automated WhatsApp sending is paused.');
 }
 
 module.exports = async function handler(req, res) {
@@ -76,6 +48,16 @@ module.exports = async function handler(req, res) {
 
   const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
   const webAppUrl = resolveSheetWebAppUrl(req.headers['x-sheet-url']);
+  if (!webAppUrl) return res.status(503).json({ error: 'Configure the updated Apps Script to save RSVPs.' });
+  try {
+        const capabilityUrl = new URL(webAppUrl);
+        capabilityUrl.searchParams.set('action', 'messaging_capabilities');
+        const capability = await fetch(capabilityUrl).then(r => r.json());
+        if (capability.safeNoWhatsapp !== true) return res.status(503).json({ error: 'Update and redeploy the Apps Script before saving; the old deployment may send WhatsApp messages.' });
+  } catch (_) {
+    return res.status(503).json({ error: 'Could not verify the Apps Script messaging safety version.' });
+  }
+
   const authHeader = req.headers['authorization'] || '';
   const token = body.token || authHeader.replace(/^Bearer\s+/i, '').trim() || (req.query && req.query.token) || '';
 
@@ -117,7 +99,7 @@ module.exports = async function handler(req, res) {
 
   // 2. Google Apps Script Web App Promise: run in parallel with WhatsApp dispatch (skip if browser handles keepalive Sheet sync)
   let sheetPromise = null;
-  if (webAppUrl && !(body.skipSheetSync && phone)) {
+  if (webAppUrl) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
     sheetPromise = fetch(webAppUrl, {
@@ -138,7 +120,7 @@ module.exports = async function handler(req, res) {
     })
     .then(r => r.json())
     .catch(e => {
-      if (e.name === 'AbortError') return { saved: true, pendingSheetSync: true };
+      if (e.name === 'AbortError') return { error: 'RSVP save timed out; please check before retrying.' };
       return { error: e.message };
     })
     .finally(() => clearTimeout(timer));
