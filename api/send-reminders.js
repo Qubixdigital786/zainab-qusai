@@ -1,9 +1,82 @@
-// Automated WhatsApp delivery is paused until an official, consent-based integration is configured.
+const { createHash, timingSafeEqual } = require('crypto');
+const { reminderText, resolveSheetWebAppUrl } = require('../wedding-messages');
+
+const WA_CONFIG = {
+  baseUrl: (process.env.OPENWA_BASE_URL || '').replace(/\/+$/, '') + '/api',
+  apiKey: process.env.OPENWA_API_KEY || '',
+  instanceId: process.env.OPENWA_SESSION || ''
+};
+
+const SHEET_WEBAPP_URL = resolveSheetWebAppUrl();
+
+function cleanPhoneNumber(phone) {
+  let cleaned = String(phone || '').replace(/[^\d]/g, '');
+  if (cleaned.length === 10) cleaned = '91' + cleaned;
+  return cleaned;
+}
+
+async function sendWhatsApp(phone, text, requestKey) {
+  if (!WA_CONFIG.apiKey || WA_CONFIG.baseUrl === '/api' || !WA_CONFIG.instanceId) throw new Error('Configure OPENWA_BASE_URL, OPENWA_SESSION and OPENWA_API_KEY on the server.');
+  const cleaned = cleanPhoneNumber(phone);
+  if (!cleaned) throw new Error('Invalid phone number');
+  const res = await fetch(`${WA_CONFIG.baseUrl}/sessions/${WA_CONFIG.instanceId}/messages/send-text`, {
+    method: 'POST',
+    headers: {
+      'X-API-Key': WA_CONFIG.apiKey,
+      ...(requestKey ? { 'Idempotency-Key': requestKey } : {}),
+      'X-Requested-With': 'OpenWA-Dashboard',
+      'Content-Type': 'application/json',
+      'Accept': 'application/json'
+    },
+    body: JSON.stringify({ chatId: `${cleaned}@c.us`, text })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.success === false || data.error) {
+    throw new Error(data.message || data.error || `WhatsApp gateway HTTP ${res.status}`);
+  }
+  return data;
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Host-Key');
   if (req.method === 'OPTIONS') return res.status(200).end();
+  const hostKey = process.env.WEDDING_ADMIN_KEY || '';
+  const givenKey = String(req.headers['x-host-key'] || '');
+  const digest = value => createHash('sha256').update(value).digest();
+  if (!hostKey || !timingSafeEqual(digest(hostKey), digest(givenKey))) {
+    return res.status(401).json({ error: 'A valid host key is required.' });
+  }
   if (req.method !== 'POST') return res.status(405).json({ error: 'Use POST.' });
-  return res.status(503).json({ success: false, error: 'Automated WhatsApp sending is paused. Use manual sharing until an official integration is configured.' });
+
+  const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+  const requestId = body.requestId || ('batch-rem-' + Date.now());
+  const webAppUrl = resolveSheetWebAppUrl(req.headers['x-sheet-url']);
+
+  try {
+    const resp = await fetch(`${webAppUrl}?action=remind`);
+    const data = await resp.json().catch(() => ({}));
+    if (resp.ok && data.success === true && Number.isInteger(data.sentCount)) {
+      return res.status(200).json(data);
+    }
+
+    // Fallback: Fetch attending guests and dispatch directly
+    const listResp = await fetch(`${webAppUrl}?action=get_guests`);
+    const listData = await listResp.json();
+    const confirmed = (listData.guests || []).filter(g => (g.rsvpStatus === 'Yes' || String(g.rsvpStatus).includes('قبول')) && g.phone);
+    let sentCount = 0;
+    let failedCount = 0;
+    for (const guest of confirmed) {
+      try {
+        await sendWhatsApp(guest.phone, reminderText(guest.name), `${guest.token || guest.id}:${requestId}`);
+        sentCount++;
+      } catch {
+        failedCount++;
+      }
+    }
+    return res.status(200).json({ success: true, total: confirmed.length, sentCount, failedCount });
+  } catch (err) {
+    return res.status(502).json({ success: false, error: err.message });
+  }
 };

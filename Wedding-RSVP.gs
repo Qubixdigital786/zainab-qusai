@@ -72,9 +72,6 @@ const WEDDING = {
   book: '1YYw743wlpqMC51LZeq349Gia0wmdMmLfJLasjW9QPI8',
   siteUrl: 'https://qusai-zainab.vercel.app', // Wedding Website URL (or localhost:3000)
   artwork: '1Qa5k7v6zF4w87gLEiD_CVNalq_cDAj9t',
-  gateway: '',
-  apiKey: '',
-  instance: '',
   tab: 'Wedding RSVPs',
   day: '2027-01-13',
   zone: 'Asia/Kolkata',
@@ -127,11 +124,12 @@ function setupWedding() {
       checkHeaders_(tab);
     }
 
-    ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'processWeddingMessages_')
-      .forEach(t => ScriptApp.deleteTrigger(t));
+    if (!ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'processWeddingMessages_')) {
+      ScriptApp.newTrigger('processWeddingMessages_').timeBased().everyMinutes(5).create();
+    }
   });
 
-  SpreadsheetApp.getUi().alert('Wedding RSVP sheet configured. Automatic WhatsApp sending is disabled.');
+  SpreadsheetApp.getUi().alert('✓ Wedding RSVP sheet template configured successfully! 5-minute message processing trigger is active.');
 }
 
 function checkHeaders_(tab) {
@@ -586,13 +584,31 @@ function saveWeddingReply(token, data) {
 
 function gateway_() {
   const props = PropertiesService.getScriptProperties();
-  const key = props.getProperty('OPENWA_API_KEY') || WEDDING.apiKey;
-  let origin = (props.getProperty('OPENWA_BASE_URL') || WEDDING.gateway).replace(/\/+$/, '');
-  return { key, origin, url: origin + '/api/sessions/' + WEDDING.instance + '/messages/send-text' };
+  const key = (props.getProperty('OPENWA_API_KEY') || '').trim();
+  const origin = (props.getProperty('OPENWA_BASE_URL') || '').trim().replace(/\/+$/, '');
+  const instance = (props.getProperty('OPENWA_SESSION') || '').trim();
+  if (!key || !origin || !instance) {
+    throw Error('Configure OPENWA_API_KEY, OPENWA_BASE_URL and OPENWA_SESSION in Apps Script properties.');
+  }
+  return { key, origin, instance, url: origin + '/api/sessions/' + encodeURIComponent(instance) + '/messages/send-text' };
 }
 
 function sendSingleMessage_(phone, text) {
-  throw Error('Automatic WhatsApp sending is disabled.');
+  const gateway = gateway_();
+  const cleaned = String(phone).replace(/[^\d]/g, '');
+  const response = UrlFetchApp.fetch(gateway.url, {
+    method: 'post',
+    contentType: 'application/json',
+    muteHttpExceptions: true,
+    headers: {
+      'X-API-Key': gateway.key,
+      'X-Requested-With': 'OpenWA-Dashboard'
+    },
+    payload: JSON.stringify({ chatId: cleaned + '@c.us', text: text.replace(/\\n/g, '\n') })
+  });
+  const code = response.getResponseCode();
+  if (code < 200 || code >= 300) throw Error('WhatsApp gateway returned HTTP ' + code);
+  return code;
 }
 
 function sendManualMorningReminders_(interactive = true) {
@@ -751,7 +767,6 @@ function inPostWeddingThanks_(date) {
 }
 
 function processWeddingMessages_() {
-  return; // Old scheduled jobs must never dispatch through OpenWA.
   withLock_(() => {
     const end = Date.now() + 220000;
     const sheet = tab_();
@@ -1075,8 +1090,6 @@ function doGet(e) {
       .setMimeType(ContentService.MimeType.JSON);
   };
 
-  if (p.action === 'messaging_capabilities') return output({ safeNoWhatsapp: true });
-
   // Allow setting the site URL via GET parameter
   if (p.action === 'set_site_url' && (p.url || p.siteUrl)) {
     const sUrl = (p.url || p.siteUrl).trim().replace(/\/+$/, '');
@@ -1102,10 +1115,9 @@ function doGet(e) {
 
   // 1. WhatsApp status check
   if (p.action === 'wa_status') {
-    return output({ connected: false, status: 'Automatic WhatsApp sending disabled' });
     try {
       const gateway = gateway_();
-      const res = UrlFetchApp.fetch(gateway.origin + '/api/sessions/' + WEDDING.instance, {
+      const res = UrlFetchApp.fetch(gateway.origin + '/api/sessions/' + encodeURIComponent(gateway.instance), {
         headers: { 'X-API-Key': gateway.key, 'X-Requested-With': 'OpenWA-Dashboard', 'Accept': 'application/json' },
         muteHttpExceptions: true
       });

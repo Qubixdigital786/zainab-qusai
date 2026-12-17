@@ -40,15 +40,20 @@ Scrolling up retraces the story. Guests who prefer reduced motion see the cover,
   2. Gents and ladies counts in the invitation.
   3. The name and counts in the RSVP form.
 
-### WhatsApp and account restrictions
+### OpenWA messaging and account restrictions
 
-Automatic OpenWA sending is disabled in this version. Random delays and contact checks do not guarantee compliance or prevent restrictions. The cause of a particular restriction can only be confirmed by WhatsApp. Stop the existing OpenWA service, unlink its device in WhatsApp, and use the review option shown in WhatsApp if available. Revoke and rotate the OpenWA API key: it was exposed in this repository and remains in Git history. Remove the old key from deployments and script properties as well.
+OpenWA invitations, RSVP confirmations, reminders and thank-you messages are enabled when the gateway and relevant service are configured. **WhatsApp can restrict an account for automated messaging; pacing and contact checks do not guarantee safety.** Only WhatsApp can determine the reason for a restriction. Follow the review option shown in the app, if available. Only contact guests who agree to receive messages, and honor requests to stop.
 
-The Google Apps Script is deployed separately: replace its code with `Wedding-RSVP.gs`, deploy a new web app version, and remove the `processWeddingMessages_` time trigger in Apps Script. A GitHub push alone does not update a deployed script or stop an existing trigger. Run `setupWedding` in the updated script to remove that trigger. Until the script is updated, the application may refuse operations that could cause the old script to send messages.
+The former OpenWA API key was exposed in this repository and remains in Git history. Revoke and rotate it at the gateway, then update the deployment secrets. Do not put credentials in source code. Set these environment variables on the Node, Python or Vercel service:
 
-To restore automation, use the [official WhatsApp Business Platform](https://developers.facebook.com/documentation/business-messaging/whatsapp/about-the-platform). Obtain and record each recipient's opt-in, honor opt-outs, and use approved templates when required by the [WhatsApp Business Messaging Policy](https://whatsappbusiness.com/policy/). A human handoff is required for automated responses during the customer-service window. The official integration, consent management, templates, credentials and provider setup are **not implemented** here. No integration can guarantee that WhatsApp will never restrict an account. The admin guest directory offers individual manual WhatsApp links.
+- `OPENWA_BASE_URL`: your gateway origin, preferably HTTPS (or a private local address for a gateway on the same host).
+- `OPENWA_API_KEY`: the new gateway key.
+- `OPENWA_SESSION`: your OpenWA session ID.
+- `WEDDING_ADMIN_KEY`: a strong private host key, also entered in the admin panel.
 
-Run `node server.js` or deploy the Vercel application with its required sheet settings. Preserve backups of invitation and RSVP data. See also [WhatsApp's Terms of Service](https://www.whatsapp.com/legal/terms-of-service).
+For Google Apps Script, set `OPENWA_BASE_URL`, `OPENWA_API_KEY`, and `OPENWA_SESSION` as Script Properties. Replace the deployed script with `Wedding-RSVP.gs`, deploy a new web app version, and run `setupWedding` to install the five-minute trigger. **Review existing queued jobs first:** they can send once the trigger is enabled. The GitHub push does not redeploy Apps Script or restart an existing service. The exact configuration and running service determine which scheduler is active; avoid running multiple senders for the same event.
+
+The [official WhatsApp Business Platform](https://developers.facebook.com/documentation/business-messaging/whatsapp/about-the-platform) provides an authorized alternative for automation. Its [Business Messaging Policy](https://whatsappbusiness.com/policy/) requires recipient opt-in, honoring opt-outs, and approved templates in specified circumstances. No messaging integration can guarantee that an account will never be restricted. See also [WhatsApp's Terms of Service](https://www.whatsapp.com/legal/terms-of-service).
 
 ### Google Sheets live copy
 

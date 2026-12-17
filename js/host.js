@@ -246,9 +246,6 @@
   }
 
   async function callSheetApi(sheetUrl, params) {
-    if (['create_invite', 'send_invite', 'remind_guest', 'thank_guest', 'save_schedule'].includes(params.action)) {
-      throw Error('Direct Apps Script messaging is disabled. Update the Apps Script and use the server to save guests.');
-    }
     if (['create_invite', 'send_invite', 'remind_guest', 'thank_guest'].includes(params.action)) {
       // A response lost after dispatch must never replay the send through JSONP.
       const change = ['create_invite', 'send_invite'].includes(params.action);
@@ -1031,7 +1028,7 @@
     });
   }
 
-  // Bulk Manual Morning Reminders, Resend Invites, Selected & Thank-Yous (Anti-Ban Pacing + Auto-Stop)
+  // Bulk Manual Morning Reminders, Resend Invites, Selected & Thank-Yous (Pacing + Auto-Stop)
   const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   async function sleepCancellable(totalMs, onTick) {
@@ -1114,8 +1111,8 @@
           const delayMs = isCooldown ? 180000 : (22000 + Math.floor(Math.random() * 16000));
           const completed = await sleepCancellable(delayMs, secLeft => {
             const msgText = isCooldown
-              ? `Sent ${sentCount} of ${items.length} · 🛡️ 3-min WhatsApp safety break (${secLeft}s left)…`
-              : `Sent ${sentCount} of ${items.length} · Waiting ${secLeft}s anti-ban delay before next message…`;
+              ? `Sent ${sentCount} of ${items.length} · 🛡️ 3-min break (${secLeft}s left)…`
+              : `Sent ${sentCount} of ${items.length} · Waiting ${secLeft}s delay before next message…`;
             showAlert(actionStatus, msgText, 'success');
             updateLiveProgress(`📤 Sent ${sentCount} / ${items.length} · ⏳ ${secLeft}s${isCooldown ? ' break' : ''}`);
           });
@@ -1185,7 +1182,7 @@
         return;
       }
 
-      if (!confirm(`Send individual Reminder on WhatsApp to ${confirmed.length} confirmed attending guest(s) with 22–38s anti-ban delay between each?`)) {
+      if (!confirm(`Send individual Reminder on WhatsApp to ${confirmed.length} confirmed attending guest(s) with 22–38s delay between each?`)) {
         return;
       }
 
@@ -1253,11 +1250,9 @@
 
       const batch = pending.slice(startIdx, endIdx);
       const endNumDisplay = startIdx + batch.length;
-      const safetyWarn = batch.length > 30
-        ? `\n\n⚠️ WhatsApp Anti-Ban Notice: Sending ${batch.length} new cold invites in one session has higher reachout_timelock risk. Recommended: 20–25 per batch with 1–2h breaks (or click ⏹ Stop Batch anytime).`
-        : '';
+      const safetyWarn = '\n\nAutomated messaging can result in account restrictions, regardless of delay.';
 
-      if (!confirm(`Send WhatsApp invites to ${batch.length} guest(s) (Pending #${startNum} to #${endNumDisplay} of ${pending.length}) with 22–38s anti-ban delay + 3m break every 15 msgs?\n\nFirst: ${batch[0].name}\nLast: ${batch[batch.length - 1].name}${safetyWarn}`)) {
+      if (!confirm(`Send WhatsApp invites to ${batch.length} guest(s) (Pending #${startNum} to #${endNumDisplay} of ${pending.length}) with 22–38s delay + 3m break every 15 msgs?\n\nFirst: ${batch[0].name}\nLast: ${batch[batch.length - 1].name}${safetyWarn}`)) {
         return;
       }
 
@@ -1312,7 +1307,7 @@
 
     const isReminder = mode === 'reminder';
     const actionName = isReminder ? 'WhatsApp Reminder' : 'Personalized RSVP Invitation';
-    if (!confirm(`Send ${actionName} to ${selected.length} selected guest(s) with 22–38s anti-ban delay?`)) {
+    if (!confirm(`Send ${actionName} to ${selected.length} selected guest(s) with 22–38s delay?`)) {
       return;
     }
 
@@ -1336,7 +1331,7 @@
   if (floatSendRsvp) floatSendRsvp.addEventListener('click', () => sendToSelectedGuests('invite'));
   if (floatSendReminder) floatSendReminder.addEventListener('click', () => sendToSelectedGuests('reminder'));
 
-  // Bulk Post-Wedding Thank-You Button (Anti-Ban Paced Guest-by-Guest)
+  // Bulk Post-Wedding Thank-You Button (Paced Guest-by-Guest)
   if (btnThankYou) {
     btnThankYou.addEventListener('click', async () => {
       const attendedPending = allGuests.filter(g => g.attended && !g.postWeddingThankYouSent && g.phone);
@@ -1349,13 +1344,13 @@
           showToast('No pending guests for post-wedding thank-you');
           return;
         }
-        if (!confirm(`No guests are marked "Attended" yet. Send individual post-wedding thank-you WhatsApp to ${confirmedPending.length} RSVP-confirmed guest(s) with 12–20s safe anti-ban delay?`)) {
+        if (!confirm(`No guests are marked "Attended" yet. Send individual post-wedding thank-you WhatsApp to ${confirmedPending.length} RSVP-confirmed guest(s) with 12–20s delay?`)) {
           return;
         }
         targets = confirmedPending;
       } else {
         const note = Date.now() < WEDDING_OVER_TS ? ' (Note: Wedding date is 13 Jan 2027)' : '';
-        if (!confirm(`Send individual post-wedding thank-you WhatsApp to ${targets.length} attended guest(s) with 12–20s safe anti-ban delay?${note}`)) {
+        if (!confirm(`Send individual post-wedding thank-you WhatsApp to ${targets.length} attended guest(s) with 12–20s delay?${note}`)) {
           return;
         }
       }

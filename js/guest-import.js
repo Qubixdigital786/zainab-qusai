@@ -223,7 +223,7 @@
         for (let idx = 0; idx < ready.length; idx++) {
           const item = ready[idx];
           if (existing.has(item.guest.phone)) { item.statusCell.textContent = 'Already in the guest directory.'; skipped++; continue; }
-          summary.textContent = `Sending individual invite ${idx + 1} of ${ready.length}… Keep this page open (anti-ban protection active).`;
+          summary.textContent = `Sending individual invite ${idx + 1} of ${ready.length}… Keep this page open (sending in progress).`;
           try {
             const result = await createGuest(item.guest);
             item.statusCell.textContent = result?.message || 'Created. Check the directory for WhatsApp status.';
@@ -238,8 +238,8 @@
             const isCooldown = sentSincePause > 0 && sentSincePause % 15 === 0;
             const delayMs = isCooldown ? 180000 : (22000 + Math.floor(Math.random() * 16000));
             summary.textContent = isCooldown
-              ? `Sent ${completed} of ${ready.length} · Cooling down 3 min after 15 messages to protect your WhatsApp account…`
-              : `Sent ${completed} of ${ready.length} · Waiting ${Math.round(delayMs / 1000)}s anti-ban delay before next individual invite…`;
+              ? `Sent ${completed} of ${ready.length} · Cooling down 3 min after 15 messages before continuing…`
+              : `Sent ${completed} of ${ready.length} · Waiting ${Math.round(delayMs / 1000)}s delay before next individual invite…`;
             await sleep(delayMs);
           }
         }

@@ -25,6 +25,9 @@ DATA = Path(os.environ.get("WEDDING_DATA", ROOT / "data")).resolve()
 BOOK = ROOT / "Wedding-Guests.xlsx"
 HOST_KEY = ""
 SITE = os.environ.get("WEDDING_PUBLIC_URL", "http://localhost:8090").rstrip("/")
+GATEWAY = os.environ.get("OPENWA_BASE_URL", "").rstrip("/")
+SESSION = os.environ.get("OPENWA_SESSION", "")
+WA_KEY = os.environ.get("OPENWA_API_KEY", "")
 SHEET_URL = os.environ.get("WEDDING_SHEET_WEBHOOK", "")
 SHEET_SECRET = os.environ.get("WEDDING_SHEET_SECRET", "")
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
@@ -70,9 +73,6 @@ def initialize():
           INSERT OR IGNORE INTO sheet_pending VALUES(NEW.token); END;
         INSERT INTO sync SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM sync);
         """)
-        # Retain pending jobs for review without resuming them automatically.
-        if db.execute("UPDATE message SET state='paused' WHERE state='queued'").rowcount:
-            db.execute("UPDATE sync SET dirty=1")
 
 
 def stamp():
@@ -84,7 +84,7 @@ def invitation_link(token):
 
 
 def queue(db, key, token, kind, body):
-    db.execute("INSERT OR IGNORE INTO message(id,guest,kind,body,state) VALUES(?,?,?,?,'disabled')",
+    db.execute("INSERT OR IGNORE INTO message(id,guest,kind,body) VALUES(?,?,?,?)",
                (key, token, kind, body))
 
 
@@ -220,12 +220,49 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def send_message(job):
-    raise RuntimeError("Automatic WhatsApp sending is disabled.")
+    url = f"{GATEWAY}/api/sessions/{SESSION}/messages/send-text"
+    body = json.dumps({"chatId": job["phone"][1:]+"@c.us", "text": job["body"]}).encode()
+    request = Request(url, data=body, headers={"Content-Type":"application/json","X-API-Key":WA_KEY,
+                                               "Idempotency-Key":job["id"]})
+    with build_opener(NoRedirect()).open(request, timeout=12) as response:
+        result = json.load(response)
+    receipt = result.get("messageId") if isinstance(result, dict) else None
+    if not isinstance(receipt, str) or not receipt:
+        raise ValueError("Unconfirmed gateway response")
+    return receipt
 
 
 def dispatch(now):
-    # Pending jobs remain paused until a compliant integration is configured.
-    return False
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        schedule(db, now)
+        job = db.execute("""SELECT m.*,g.phone,g.attendance FROM message m JOIN guest g ON g.token=m.guest
+                            WHERE m.state='queued' AND due<=? ORDER BY m.rowid LIMIT 1""",(now.timestamp(),)).fetchone()
+        if not job or not (WA_KEY and GATEWAY and SESSION):
+            return False
+        if job["kind"]=="Reminder" and (job["attendance"]=="No" or not reminder_window(now)):
+            db.execute("UPDATE message SET state='skipped' WHERE id=?", (job["id"],))
+            db.execute("UPDATE sync SET dirty=1")
+            return True
+        first = job["first_try"] or now.timestamp()
+        if now.timestamp()-first >= 23*3600:
+            db.execute("UPDATE message SET state='needs review' WHERE id=?", (job["id"],))
+            db.execute("UPDATE sync SET dirty=1")
+            return True
+        db.execute("UPDATE message SET attempts=attempts+1,first_try=?,due=? WHERE id=?",
+                   (first,now.timestamp()+60,job["id"]))
+    state, receipt = "accepted", ""
+    try:
+        receipt = send_message(job)
+    except HTTPError as exc:
+        state = "queued" if exc.code == 408 or exc.code>=500 else "needs review"
+    except (OSError, ValueError):
+        state = "queued"
+    with database() as db:
+        delay = min(3600, 30 * 2**min(job["attempts"],7))
+        db.execute("UPDATE message SET state=?,receipt=?,due=? WHERE id=?", (state,receipt,time.time()+delay,job["id"]))
+        db.execute("UPDATE sync SET dirty=1")
+    return True
 
 
 def worker():
