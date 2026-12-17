@@ -1107,8 +1107,8 @@
           break;
         }
         if (i < items.length - 1) {
-          const isCooldown = sentCount > 0 && sentCount % 15 === 0;
-          const delayMs = isCooldown ? 180000 : (22000 + Math.floor(Math.random() * 16000));
+          const isCooldown = sentCount > 0 && sentCount % 12 === 0;
+          const delayMs = isCooldown ? 210000 : (25000 + Math.floor(Math.random() * 20000));
           const completed = await sleepCancellable(delayMs, secLeft => {
             const msgText = isCooldown
               ? `Sent ${sentCount} of ${items.length} · 🛡️ 3-min break (${secLeft}s left)…`
