@@ -19,18 +19,51 @@ function guestCounts(gents, ladies) {
   return `Gents (مرد): ${gents}\nLadies (بيراو): ${ladies}`;
 }
 
+function pickVariant(seedStr, options) {
+  let h = 0;
+  const s = String(seedStr || '');
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return options[h % options.length];
+}
+
 function invitationText(name, gents, ladies, link) {
+  const displayName = cleanDisplayName(name);
+  const intro = pickVariant(displayName + link, [
+    'With immense joy and heartfelt warmth, we invite you to celebrate our special occasion. 🦋',
+    'Like butterflies spreading their wings into a beautiful new beginning, we warmly invite you to join our celebration. 🦋',
+    'With the blessings of our elders, we joyfully invite you and your family to grace our wedding celebration. 🦋'
+  ]);
+  const closing = pickVariant(link + displayName, [
+    'Izan Qubool Kari Aap Zaroor Padharjo. Shukran!',
+    'Aap Zaroor Padharjo — your presence and duas mean the world to us. Shukran!',
+    'Kindly grace the occasion with your presence. Izan Qubool Kari Padharjo!'
+  ]);
   return [
     'From: *MURTAZA SHABBIR GHASIA*',
-    `Dear *${cleanDisplayName(name)}*`,
-    '𝑳𝒊𝒌𝒆 𝒃𝒖𝒕𝒕𝒆𝒓𝒇𝒍𝒊𝒆𝒔 𝒔𝒑𝒓𝒆𝒂𝒅𝒊𝒏𝒈 𝒕𝒉𝒆𝒊𝒓 𝒘𝒊𝒏𝒈𝒔 𝒊𝒏𝒕𝒐 𝒂 𝒃𝒆𝒂𝒖𝒕𝒊𝒇𝒖𝒍 𝒏𝒆𝒘 𝒃𝒆𝒈𝒊𝒏𝒏𝒊𝒏𝒈, 𝒐𝒖𝒓 𝒉𝒆𝒂𝒓𝒕𝒔 𝒇𝒍𝒖𝒕𝒕𝒆𝒓 𝒘𝒊𝒕𝒉 𝒋𝒐𝒚 𝒂𝒔 𝒘𝒆 𝒊𝒏𝒗𝒊𝒕𝒆 𝒚𝒐𝒖 𝒕𝒐 𝒃𝒆 𝒂 𝒑𝒂𝒓𝒕 𝒐𝒇 𝒐𝒖𝒓 𝒔𝒑𝒆𝒄𝒊𝒂𝒍 𝒄𝒆𝒍𝒆𝒃𝒓𝒂𝒕𝒊𝒐𝒏. 🦋',
-    '*👰Zᴀɪɴᴀʙ Wᴇᴅꜱ Mᴜʟʟᴀ Qᴜꜱᴀɪ🤵*',
-    "🗓️Date: *13th January Wednesday '2027*",
-    `⭐ Invites:\n\n*Gents ( ${gents} )*\n\n*Ladies ( ${ladies} )*`,
+    `Dear *${displayName}*`,
+    intro,
+    '*Zainab weds Mulla Qusai*',
+    "🗓️ Date: *Wednesday, 13th January 2027*",
+    `⭐ Invites:\n• Gents (مرد): *${gents}*\n• Ladies (بيراو): *${ladies}*`,
     `✨ *Open your personal invitation & RSVP:*\n\n${link}`,
-    '*From MURTAZA SHABBIR BHAI GHASIA & Family*✨\n+91 96876 28226',
-    'Izan Qubool Kari Aap Zaroor Padharjo. Shukran!',
+    '*From MURTAZA SHABBIR BHAI GHASIA & Family*\n+91 96876 28226',
+    closing,
     '🪻 *Kindly confirm your presence on RSVP* 🪻'
+  ].join('\n\n');
+}
+
+function warmupInvitationText(name, gents, ladies) {
+  const displayName = cleanDisplayName(name);
+  const open = pickVariant(displayName, [
+    `Assalamu Alaikum *${displayName}*,`,
+    `Baad Afzalus Salam *${displayName}*,`,
+    `Dear *${displayName}*,`
+  ]);
+  return [
+    open,
+    'From *Murtaza Shabbir Bhai Ghasia & Family* — with heartfelt joy, we invite you to the wedding of *Zainab & Mulla Qusai* on *Wednesday, 13th January 2027* at *H.K Bethak*.',
+    `Invited: *${gents} Gents* & *${ladies} Ladies*.`,
+    'Please save this number and reply *Yes* (or *Salam*) so we can send your personal digital RSVP card link. Shukran!'
   ].join('\n\n');
 }
 
@@ -127,6 +160,7 @@ module.exports = {
   dispatchSheetInvitation,
   publicSiteOrigin,
   invitationText,
+  warmupInvitationText,
   reminderText,
   thankYouText,
   postWeddingThankYouText,

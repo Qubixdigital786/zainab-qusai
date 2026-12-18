@@ -783,6 +783,14 @@
             To # (optional)
             <input type="number" id="batch-end" min="1" placeholder="All" title="Leave blank to send from Start # to the end, or enter a number (e.g. 75) to stop at that user" style="width: 80px; padding: 5px 8px; font-size: 13px;">
           </label>
+          <label style="display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: normal;">
+            Mode
+            <select id="invite-send-mode" style="width: auto; padding: 5px 8px; font-size: 13px;">
+              <option value="full">Full Invite (With Link)</option>
+              <option value="warmup">🛡️ Safe Warmup (No Link First)</option>
+            </select>
+          </label>
+          <span id="daily-sent-badge" style="padding: 3px 9px; border-radius: 999px; background: #efe4d7; color: #512b48; font-size: 12px; font-weight: 600;">Today: 0 / 30</span>
           <button type="button" class="btn btn-sm" id="btn-stop-batch" hidden style="background: #a92424; color: #fff;">⏹ Stop Batch</button>
           <span id="batch-range-preview" style="color: #6d546b; font-size: 12.5px;">OpenWA messaging is enabled when configured.</span>
         </div>

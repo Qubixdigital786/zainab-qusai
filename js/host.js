@@ -30,6 +30,8 @@
   const guestFilter = byId('guest-filter');
   const batchStartInp = byId('batch-start');
   const batchEndInp = byId('batch-end');
+  const inviteModeSelect = byId('invite-send-mode');
+  const dailySentBadge = byId('daily-sent-badge');
   const batchRangePreview = byId('batch-range-preview');
   const btnStopBatch = byId('btn-stop-batch');
   const selectAllCb = byId('select-all-guests');
@@ -181,30 +183,57 @@
     return getCustomSheetUrl() || DEFAULT_SHEET_URL;
   }
 
+  function getTodayKey() { return "wa_sent_" + new Date().toISOString().slice(0, 10); }
+  function getDailySentCount() { return Number(localStorage.getItem(getTodayKey()) || 0); }
+  function bumpDailySentCount() {
+    const next = getDailySentCount() + 1;
+    try { localStorage.setItem(getTodayKey(), String(next)); } catch (_) {}
+    updateDailyBadge();
+    return next;
+  }
+  function updateDailyBadge() {
+    if (!dailySentBadge) return;
+    const count = getDailySentCount();
+    dailySentBadge.textContent = `Today: ${count} / 30 safe`;
+    dailySentBadge.style.background = count >= 30 ? "#fdecec" : "#efe4d7";
+    dailySentBadge.style.color = count >= 30 ? "#9c2727" : "#512b48";
+  }
+  updateDailyBadge();
+
+  function isWarmupMode() { return inviteModeSelect && inviteModeSelect.value === "warmup"; }
+  if (inviteModeSelect) inviteModeSelect.addEventListener("change", () => renderTable(getVisibleGuests()));
+
   function getCleanInviteUrl(token) {
-    return `${getSiteBaseUrl()}/?invite=${encodeURIComponent(token || '')}`;
+    return `${getSiteBaseUrl()}/?invite=${encodeURIComponent(token || "")}`;
   }
 
   function buildDirectWhatsAppUrl(g, token) {
-    let digits = String(g.phone || '').replace(/[^\d]/g, '');
-    if (digits.length === 10) digits = '91' + digits;
-    if (!digits) return '';
-    const displayName = String(g.name || '').replace(/[\r\n\t]+/g, ' ').replace(/\*/g, '').trim() || 'Our Honoured Guest';
+    let digits = String(g.phone || "").replace(/[^\d]/g, "");
+    if (digits.length === 10) digits = "91" + digits;
+    if (!digits) return "";
+    const displayName = String(g.name || "").replace(/[\r\n\t]+/g, " ").replace(/\*/g, "").trim() || "Our Honoured Guest";
     const gents = g.gentsAllocated ?? 0;
     const ladies = g.ladiesAllocated ?? 0;
     const link = getCleanInviteUrl(token);
-    const fullMsg = [
-      'From: *MURTAZA SHABBIR GHASIA*',
-      `Dear *${displayName}*`,
-      '𝑳𝒊𝒌𝒆 𝒃𝒖𝒕𝒕𝒆𝒓𝒇𝒍𝒊𝒆𝒔 𝒔𝒑𝒓𝒆𝒂𝒅𝒊𝒏𝒈 𝒕𝒉𝒆𝒊𝒓 𝒘𝒊𝒏𝒈𝒔 𝒊𝒏𝒕𝒐 𝒂 𝒃𝒆𝒂𝒖𝒕𝒊𝒇𝒖𝒍 𝒏𝒆𝒘 𝒃𝒆𝒈𝒊𝒏𝒏𝒊𝒏𝒈, 𝒐𝒖𝒓 𝒉𝒆𝒂𝒓𝒕𝒔 𝒇𝒍𝒖𝒕𝒕𝒆𝒓 𝒘𝒊𝒕𝒉 𝒋𝒐𝒚 𝒂𝒔 𝒘𝒆 𝒊𝒏𝒗𝒊𝒕𝒆 𝒚𝒐𝒖 𝒕𝒐 𝒃𝒆 𝒂 𝒑𝒂𝒓𝒕 𝒐𝒇 𝒐𝒖𝒓 𝒔𝒑𝒆𝒄𝒊𝒂𝒍 𝒄𝒆𝒍𝒆𝒃𝒓𝒂𝒕𝒊𝒐𝒏. 🦋',
-      '*👰Zᴀɪɴᴀʙ Wᴇᴅꜱ Mᴜʟʟᴀ Qᴜꜱᴀɪ🤵*',
-      "🗓️Date: *13th January Wednesday '2027*",
-      `⭐ Invites:\n\n*Gents ( ${gents} )*\n\n*Ladies ( ${ladies} )*`,
-      `✨ *Open your personal invitation & RSVP:*\n\n${link}`,
-      '*From MURTAZA SHABBIR BHAI GHASIA & Family*✨\n+91 96876 28226',
-      'Izan Qubool Kari Aap Zaroor Padharjo. Shukran!',
-      '🪻 *Kindly confirm your presence on RSVP* 🪻'
-    ].join('\n\n');
+    const fullMsg = isWarmupMode()
+      ? [
+          `Assalamu Alaikum *${displayName}*,`,
+          "From *Murtaza Shabbir Bhai Ghasia & Family* — with heartfelt joy, we invite you to the wedding of *Zainab & Mulla Qusai* on *Wednesday, 13th January 2027* at *H.K Bethak*.",
+          `Invited: *${gents} Gents* & *${ladies} Ladies*.`,
+          "Please save this number and reply *Yes* (or *Salam*) so we can send your personal digital RSVP card link. Shukran!"
+        ].join("\n\n")
+      : [
+          "From: *MURTAZA SHABBIR GHASIA*",
+          `Dear *${displayName}*`,
+          "With immense joy and heartfelt warmth, we invite you to celebrate our special occasion. 🦋",
+          "*Zainab weds Mulla Qusai*",
+          "🗓️ Date: *Wednesday, 13th January 2027*",
+          `⭐ Invites:\n• Gents (مرد): *${gents}*\n• Ladies (بيراو): *${ladies}*`,
+          `✨ *Open your personal invitation & RSVP:*\n\n${link}`,
+          "*From MURTAZA SHABBIR BHAI GHASIA & Family*\n+91 96876 28226",
+          "Izan Qubool Kari Aap Zaroor Padharjo. Shukran!",
+          "🪻 *Kindly confirm your presence on RSVP* 🪻"
+        ].join("\n\n");
     return `https://wa.me/${digits}?text=${encodeURIComponent(fullMsg)}`;
   }
 
@@ -1089,6 +1118,7 @@
             throw errObj;
           }
           sentCount++;
+          bumpDailySentCount();
           updateLiveProgress(`📤 Sent ${sentCount} / ${items.length}`);
         } catch (err) {
           const msg = err?.message || 'Failed';
@@ -1107,8 +1137,8 @@
           break;
         }
         if (i < items.length - 1) {
-          const isCooldown = sentCount > 0 && sentCount % 12 === 0;
-          const delayMs = isCooldown ? 210000 : (25000 + Math.floor(Math.random() * 20000));
+          const isCooldown = sentCount > 0 && sentCount % 10 === 0;
+          const delayMs = isCooldown ? 300000 : (40000 + Math.floor(Math.random() * 30000));
           const completed = await sleepCancellable(delayMs, secLeft => {
             const msgText = isCooldown
               ? `Sent ${sentCount} of ${items.length} · 🛡️ 3-min break (${secLeft}s left)…`
@@ -1151,6 +1181,7 @@
             gentsAllocated: g.gentsAllocated,
             ladiesAllocated: g.ladiesAllocated,
             siteUrl: getSiteBaseUrl(),
+            warmup: isWarmupMode(),
             skipSheetSync
           })
         });

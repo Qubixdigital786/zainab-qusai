@@ -1,4 +1,4 @@
-const { invitationText, resolveSheetWebAppUrl, getWaConfig, isAuthorizedHost } = require('../wedding-messages');
+const { invitationText, warmupInvitationText, resolveSheetWebAppUrl, getWaConfig, isAuthorizedHost } = require('../wedding-messages');
 
 const WA_CONFIG = getWaConfig();
 
@@ -69,7 +69,10 @@ module.exports = async function handler(req, res) {
     }
 
     const inviteUrl = `${siteBase}/?invite=${encodeURIComponent(guest.token || guest.id || token)}`;
-    const inviteMsg = invitationText(guest.name, guest.gentsAllocated ?? 2, guest.ladiesAllocated ?? 2, inviteUrl);
+    const inviteMsg = body.warmup
+      ? warmupInvitationText(guest.name, guest.gentsAllocated ?? 2, guest.ladiesAllocated ?? 2)
+      : invitationText(guest.name, guest.gentsAllocated ?? 2, guest.ladiesAllocated ?? 2, inviteUrl);
+    await new Promise(r => setTimeout(r, 1500 + Math.floor(Math.random() * 1500)));
     const waResult = await sendWhatsApp(guest.phone, inviteMsg);
 
     // If caller handles Sheet sync in background, return immediately
