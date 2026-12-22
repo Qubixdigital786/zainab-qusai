@@ -135,7 +135,7 @@ const { createHash, timingSafeEqual } = require('crypto');
 
 const DEFAULT_OPENWA_BASE_URL = 'http://72.60.96.183:2886';
 const DEFAULT_OPENWA_API_KEY = 'owa_k1_c55d4ca25c4d0166369ecd94a1b9a971248329b93fb4fbf990c2b855ba11656e';
-const DEFAULT_OPENWA_SESSION = 'e35e85d9-b29a-43bf-9873-85a9356a4bc9';
+const DEFAULT_OPENWA_SESSION = '4201860d-5bf9-4716-80a4-b5db27ffc9f8';
 
 function getWaConfig() {
   const base = (process.env.OPENWA_BASE_URL || DEFAULT_OPENWA_BASE_URL).trim().replace(/\/+$/, '');
