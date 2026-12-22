@@ -246,14 +246,17 @@ function initRSVP() {
     return `${idPart}:${attendingVal}:${gVal}:${lVal}:${nameVal}`;
   }
 
-  const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbyHWMTczPqpbYYxEsYcLBo_VfbAN7EGwXzARqweFx8fUC6LMLB_IbosJnb0_P4OmkDdkQ/exec';
-  const RETIRED_SHEET_ID = 'AKfycbxB5hj_rf5szxfrH1rSFV01JlMqOA1V9pr_reDMX90h77gZVrc61B-RFGSMYlzSg4COHQ';
+  const DEFAULT_SHEET_URL = 'https://script.google.com/macros/s/AKfycbw1Ik-E5F9Gdio3Zt2viBqOR3RBDDlX__HSe57T3bGMc06KkS1VozqzNDFEXcEu8Jjq3g/exec';
+  const RETIRED_SHEET_IDS = [
+    'AKfycbxB5hj_rf5szxfrH1rSFV01JlMqOA1V9pr_reDMX90h77gZVrc61B-RFGSMYlzSg4COHQ',
+    'AKfycbyHWMTczPqpbYYxEsYcLBo_VfbAN7EGwXzARqweFx8fUC6LMLB_IbosJnb0_P4OmkDdkQ'
+  ];
 
   function getSheetWebAppUrl() {
     for (const key of ['wedding_sheet_webapp_url', 'wedding_sheet_url']) {
       const val = (localStorage.getItem(key) || '').trim();
       if (!val) continue;
-      if (val.includes(RETIRED_SHEET_ID)) {
+      if (RETIRED_SHEET_IDS.some(id => val.includes(id))) {
         localStorage.removeItem(key);
         continue;
       }

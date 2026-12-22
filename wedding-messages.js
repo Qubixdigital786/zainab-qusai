@@ -109,14 +109,18 @@ function publicSiteOrigin(value) {
   return 'https://' + match[1].toLowerCase();
 }
 
-const DEFAULT_SHEET_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbyHWMTczPqpbYYxEsYcLBo_VfbAN7EGwXzARqweFx8fUC6LMLB_IbosJnb0_P4OmkDdkQ/exec';
+const DEFAULT_SHEET_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbw1Ik-E5F9Gdio3Zt2viBqOR3RBDDlX__HSe57T3bGMc06KkS1VozqzNDFEXcEu8Jjq3g/exec';
 const RETIRED_SHEET_ID = 'AKfycbxB5hj_rf5szxfrH1rSFV01JlMqOA1V9pr_reDMX90h77gZVrc61B-RFGSMYlzSg4COHQ';
+const RETIRED_SHEET_IDS = [
+  RETIRED_SHEET_ID,
+  'AKfycbyHWMTczPqpbYYxEsYcLBo_VfbAN7EGwXzARqweFx8fUC6LMLB_IbosJnb0_P4OmkDdkQ'
+];
 
 function resolveSheetWebAppUrl(overrideUrl) {
   const candidates = [overrideUrl, process.env.GOOGLE_SHEET_WEBAPP_URL, DEFAULT_SHEET_WEBAPP_URL];
   for (const candidate of candidates) {
     const url = String(candidate || '').trim();
-    if (url && !url.includes(RETIRED_SHEET_ID)) return url;
+    if (url && !RETIRED_SHEET_IDS.some(id => url.includes(id))) return url;
   }
   return DEFAULT_SHEET_WEBAPP_URL;
 }
