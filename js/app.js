@@ -287,12 +287,41 @@ function initRSVP() {
     // 2. Direct Google Spreadsheet Web App query at millisecond 0 (avoids Vercel 10s timeout)
     const sUrl = getSheetWebAppUrl();
     if (sUrl) {
+      const readUrl = `${sUrl}?action=read_guest&token=${encodeURIComponent(inviteToken)}`;
       try {
-        const resp = await fetch(`${sUrl}?action=read_guest&token=${encodeURIComponent(inviteToken)}`, { redirect: 'follow' });
+        const resp = await fetch(readUrl, { redirect: 'follow' });
         if (resp.ok) {
           const data = await resp.json();
           if (data && data.name) return data;
         }
+      } catch (_) {}
+
+      // JSONP fallback if fetch() hit CORS on mobile/browser
+      try {
+        const jsonpData = await new Promise((resolve, reject) => {
+          const cbName = 'guest_cb_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+          const script = document.createElement('script');
+          const timer = setTimeout(() => {
+            delete window[cbName];
+            script.remove();
+            reject(new Error('JSONP timeout'));
+          }, 12000);
+          window[cbName] = data => {
+            clearTimeout(timer);
+            delete window[cbName];
+            script.remove();
+            resolve(data);
+          };
+          script.onerror = () => {
+            clearTimeout(timer);
+            delete window[cbName];
+            script.remove();
+            reject(new Error('JSONP error'));
+          };
+          script.src = `${readUrl}&callback=${cbName}`;
+          document.head.appendChild(script);
+        });
+        if (jsonpData && jsonpData.name) return jsonpData;
       } catch (_) {}
     }
 
