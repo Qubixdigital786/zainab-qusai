@@ -26,11 +26,32 @@ async function handler(req, res) {
     if (webAppUrl && token) {
       try {
         const resp = await fetch(`${webAppUrl}?action=read_guest&token=${encodeURIComponent(token)}`);
-        const data = await resp.json();
-        if (data && data.phone) {
-          tokenPhoneMap.set(token, data.phone);
+        const data = await resp.json().catch(() => ({}));
+        if (data && !data.error && data.name) {
+          if (data.phone) tokenPhoneMap.set(token, data.phone);
+          return res.status(200).json(data);
         }
-        return res.status(200).json(data);
+
+        // Fallback for manually-added spreadsheet rows without a 64-hex token (e.g. g_619)
+        const listResp = await fetch(`${webAppUrl}?action=get_guests`);
+        const listData = await listResp.json().catch(() => ({}));
+        const matched = (listData.guests || []).find(g => g.id === token || g.token === token);
+        if (matched) {
+          if (matched.phone) tokenPhoneMap.set(token, matched.phone);
+          return res.status(200).json({
+            name: matched.name,
+            phone: matched.phone || '',
+            g: matched.gentsAllocated ?? 2,
+            l: matched.ladiesAllocated ?? 2,
+            attendance: matched.rsvpStatus && matched.rsvpStatus !== 'Pending' ? matched.rsvpStatus : '',
+            reply_name: matched.replyName || '',
+            rg: matched.confirmedGents ?? null,
+            rl: matched.confirmedLadies ?? null,
+            note: matched.message || '',
+            revision: 0
+          });
+        }
+        return res.status(404).json({ error: data?.error || 'Invitation not found.' });
       } catch (err) {
         return res.status(500).json({ error: err.message });
       }

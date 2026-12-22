@@ -328,13 +328,16 @@ function initRSVP() {
       } catch (_) {}
     }
 
-    // 3. Fallback to /api/guest if direct Sheet fetch was blocked
+    // 3. Fallback to /api/guest if direct Sheet fetch was blocked or returned error (e.g. g_619)
     if (!isLocal && window.location.protocol.startsWith('http')) {
       try {
         const res = await fetch('/api/guest', {
           headers: { 'Authorization': 'Bearer ' + inviteToken, 'Content-Type': 'application/json' }
         });
-        if (res.ok) return await res.json();
+        if (res.ok) {
+          const d = await res.json().catch(() => null);
+          if (d && !d.error && d.name) return d;
+        }
       } catch (_) {}
     }
 
@@ -343,7 +346,7 @@ function initRSVP() {
 
   if (inviteToken) {
     fetchGuestData().then(guest => {
-      if (guest) {
+      if (guest && !guest.error && guest.name) {
         params.to = guest.name || params.to;
         params.phone = guest.phone || params.phone || '';
         params.gents = guest.g ?? params.gents;
@@ -351,7 +354,7 @@ function initRSVP() {
         inviteRevision = guest.revision;
         personalize();
 
-        if (form.elements.name) form.elements.name.value = guest.reply_name || guest.name;
+        if (form.elements.name) form.elements.name.value = guest.reply_name || guest.name || '';
         if (form.elements.message) form.elements.message.value = guest.note || '';
         if (guest.attendance) {
           form.elements.attending.value = guest.attendance;

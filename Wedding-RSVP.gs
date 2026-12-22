@@ -183,8 +183,21 @@ function writeRow_(sheet, index, row) {
 }
 
 function locate_(sheet, token) {
-  if (!/^[a-f0-9]{64}$/.test(token || '') || sheet.getLastRow() < 2) throw Error('Invalid invitation link.');
-  const found = sheet.getRange(2, COL.token + 1, sheet.getLastRow() - 1, 1).createTextFinder(token).matchEntireCell(true).findNext();
+  const t = String(token || '').trim();
+  if (sheet.getLastRow() < 2) throw Error('Invalid invitation link.');
+  const fallbackMatch = /^g_(\d+)$/.exec(t);
+  if (fallbackMatch) {
+    const idx = Number(fallbackMatch[1]) + 1;
+    if (idx < 2 || idx > sheet.getLastRow()) throw Error('Invitation not found.');
+    const row = sheet.getRange(idx, 1, 1, COLUMNS.length).getValues()[0];
+    if (!row[COL.token] && (row[COL.name] || row[COL.phone])) {
+      row[COL.token] = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+      sheet.getRange(idx, COL.token + 1).setValue(row[COL.token]);
+    }
+    return { idx, row };
+  }
+  if (!/^[a-f0-9]{64}$/.test(t)) throw Error('Invalid invitation link.');
+  const found = sheet.getRange(2, COL.token + 1, sheet.getLastRow() - 1, 1).createTextFinder(t).matchEntireCell(true).findNext();
   if (!found) throw Error('Invitation not found.');
   const idx = found.getRow();
   return { idx, row: sheet.getRange(idx, 1, 1, COLUMNS.length).getValues()[0] };
@@ -1138,26 +1151,32 @@ function doGet(e) {
     const sheet = tab_();
     const records = sheet.getDataRange().getValues().slice(1);
     const baseSiteUrl = getTargetSiteUrl_();
-    const guests = records.map((r, i) => ({
-      id: r[COL.token] || ('g_' + (i + 1)),
-      token: r[COL.token],
-      name: r[COL.name],
-      phone: r[COL.phone],
-      gentsAllocated: Number(r[COL.g]) || 0,
-      ladiesAllocated: Number(r[COL.l]) || 0,
-      rsvpStatus: r[COL.attending] || 'Pending',
-      replyName: r[COL.reply],
-      confirmedGents: Number(r[COL.rg]) || 0,
-      confirmedLadies: Number(r[COL.rl]) || 0,
-      message: r[COL.note] || '',
-      updatedAt: r[COL.updated] || '',
-      inviteSent: r[COL.sent] === 'Sent',
-      thankYouSent: (r[COL.thanked] || '').startsWith('Sent'),
-      reminderSent: (r[COL.reminded] || '').startsWith('Sent'),
-      attended: r[COL.attended] === 'Yes' || r[COL.attended] === true,
-      postWeddingThankYouSent: (r[COL.postThanked] || '').startsWith('Sent'),
-      inviteUrl: link_(r[COL.token], r[COL.name], baseSiteUrl)
-    }));
+    const guests = records.map((r, i) => {
+      if (!r[COL.token] && (r[COL.name] || r[COL.phone])) {
+        r[COL.token] = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+        sheet.getRange(i + 2, COL.token + 1).setValue(r[COL.token]);
+      }
+      return {
+        id: r[COL.token] || ('g_' + (i + 1)),
+        token: r[COL.token],
+        name: r[COL.name],
+        phone: r[COL.phone],
+        gentsAllocated: Number(r[COL.g]) || 0,
+        ladiesAllocated: Number(r[COL.l]) || 0,
+        rsvpStatus: r[COL.attending] || 'Pending',
+        replyName: r[COL.reply],
+        confirmedGents: Number(r[COL.rg]) || 0,
+        confirmedLadies: Number(r[COL.rl]) || 0,
+        message: r[COL.note] || '',
+        updatedAt: r[COL.updated] || '',
+        inviteSent: r[COL.sent] === 'Sent',
+        thankYouSent: (r[COL.thanked] || '').startsWith('Sent'),
+        reminderSent: (r[COL.reminded] || '').startsWith('Sent'),
+        attended: r[COL.attended] === 'Yes' || r[COL.attended] === true,
+        postWeddingThankYouSent: (r[COL.postThanked] || '').startsWith('Sent'),
+        inviteUrl: link_(r[COL.token], r[COL.name], baseSiteUrl)
+      };
+    });
 
     const stats = {
       totalGuests: guests.length,
